@@ -1,0 +1,112 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    @apply bg-comic-bg text-comic-ink font-body antialiased;
+    background-color: #FFF8E7;
+    background-image: radial-gradient(rgba(17, 17, 17, 0.11) 1.25px, transparent 1.25px);
+    background-size: 16px 16px;
+  }
+
+  h1, h2, h3, h4 {
+    @apply font-display tracking-tight;
+  }
+
+  input, select, textarea {
+    @apply focus:outline-none;
+  }
+}
+
+@layer components {
+  .comic-card {
+    @apply bg-white border-[3px] border-black shadow-brutal;
+  }
+
+  .comic-card-lg {
+    @apply bg-white border-4 border-black shadow-brutal-lg;
+  }
+
+  .comic-btn {
+    @apply inline-flex items-center justify-center gap-2 font-display font-bold border-[3px] border-black shadow-brutal transition-all duration-75 cursor-pointer select-none
+      hover:-translate-x-[1px] hover:-translate-y-[1px] hover:shadow-[5px_5px_0px_#000]
+      active:translate-x-[3px] active:translate-y-[3px] active:shadow-none
+      disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-x-0 disabled:hover:translate-y-0 disabled:hover:shadow-brutal;
+  }
+
+  .comic-btn-sm {
+    @apply inline-flex items-center justify-center gap-1.5 font-display font-bold border-[3px] border-black shadow-brutal-sm transition-all duration-75 cursor-pointer select-none
+      active:translate-x-[2px] active:translate-y-[2px] active:shadow-none
+      disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+
+  .comic-input {
+    @apply w-full bg-white border-[3px] border-black px-3 py-2 font-body font-semibold text-comic-ink placeholder:text-neutral-500 shadow-brutal-sm transition-all
+      focus:bg-[#FFFDF5] focus:shadow-brutal;
+  }
+
+  .comic-badge {
+    @apply inline-flex items-center gap-1 px-2.5 py-0.5 text-xs font-display font-extrabold uppercase tracking-wide border-2 border-black shadow-[2px_2px_0px_#000];
+  }
+}
+
+/* Custom neo-brutalist scrollbar */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: #FFF8E7;
+  border-left: 2px solid #000;
+}
+::-webkit-scrollbar-thumb {
+  background: #FFD43B;
+  border: 2px solid #000;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #FFA94D;
+}
+
+/* Comic halftone stripe utility */
+.halftone-yellow {
+  background-color: #FFD43B;
+  background-image: radial-gradient(rgba(0, 0, 0, 0.12) 1.25px, transparent 1.25px);
+  background-size: 10px 10px;
+}
+
+.halftone-blue {
+  background-color: #4DABF7;
+  background-image: radial-gradient(rgba(0, 0, 0, 0.12) 1.25px, transparent 1.25px);
+  background-size: 10px 10px;
+}
+
+/* Thermal Receipt Print Styling */
+@media print {
+  body {
+    background: #ffffff !important;
+    background-image: none !important;
+  }
+  body * {
+    visibility: hidden;
+  }
+  #thermal-receipt,
+  #thermal-receipt * {
+    visibility: visible;
+  }
+  #thermal-receipt {
+    position: fixed;
+    left: 0;
+    top: 0;
+    width: 80mm;
+    max-width: 100%;
+    margin: 0;
+    padding: 4mm;
+    box-shadow: none !important;
+    border: 2px solid #000 !important;
+    background: #fff !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+}

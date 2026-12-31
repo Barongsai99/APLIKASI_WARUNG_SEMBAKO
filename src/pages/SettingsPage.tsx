@@ -1,0 +1,348 @@
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  Cloud,
+  CloudOff,
+  Database,
+  Download,
+  RefreshCw,
+  Send,
+  Settings,
+  Sparkles,
+  Upload,
+} from 'lucide-react';
+import { downloadBackupJson, parseBackupJson } from '../lib/storage';
+import { isSupabaseConfigured } from '../lib/supabase';
+import { checkTelegramStatus, sendTelegramNotify } from '../lib/telegram';
+import { usePosStore } from '../store/usePosStore';
+
+export function SettingsPage() {
+  const {
+    settings,
+    products,
+    transactions,
+    restockLogs,
+    debts,
+    syncMode,
+    syncError,
+    refreshFromCloud,
+    updateSettings,
+    loadDemoData,
+    importBackup,
+    pushToast,
+  } = usePosStore();
+
+  const [storeName, setStoreName] = useState(settings.store_name);
+  const [address, setAddress] = useState(settings.address);
+  const [phone, setPhone] = useState(settings.phone);
+  const [receiptFooter, setReceiptFooter] = useState(settings.receipt_footer);
+  const [telegramEnabled, setTelegramEnabled] = useState(settings.telegram_enabled);
+  const [telegramStatus, setTelegramStatus] = useState<{
+    configured: boolean;
+    reachable: boolean;
+  } | null>(null);
+  const [testingBot, setTestingBot] = useState(false);
+
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    setStoreName(settings.store_name);
+    setAddress(settings.address);
+    setPhone(settings.phone);
+    setReceiptFooter(settings.receipt_footer);
+    setTelegramEnabled(settings.telegram_enabled);
+  }, [settings]);
+
+  useEffect(() => {
+    checkTelegramStatus().then(setTelegramStatus);
+  }, []);
+
+  const handleSaveSettings = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await updateSettings({
+      store_name: storeName.trim() || 'ilyasviel_pos',
+      address: address.trim(),
+      phone: phone.trim(),
+      receipt_footer: receiptFooter.trim(),
+      telegram_enabled: telegramEnabled,
+    });
+  };
+
+  const handleTestTelegram = async () => {
+    setTestingBot(true);
+    try {
+      const res = await sendTelegramNotify({
+        type: 'test',
+        storeName: storeName || settings.store_name,
+      });
+      if (res.ok) {
+        pushToast('Pesan tes berhasil dikirim ke Telegram!', 'success');
+      } else {
+        pushToast(res.error || 'Telegram Bot belum dikonfigurasi.', 'warning');
+      }
+    } finally {
+      setTestingBot(false);
+    }
+  };
+
+  const handleExport = () => {
+    downloadBackupJson({
+      products,
+      transactions,
+      restock_logs: restockLogs,
+      debts,
+      settings,
+    });
+    pushToast('File backup JSON berhasil diunduh!', 'success');
+  };
+
+  const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const parsed = await parseBackupJson(file);
+      if (
+        window.confirm(
+          `Restore ${parsed.products.length} produk & ${parsed.transactions.length} transaksi dari file JSON?`
+        )
+      ) {
+        await importBackup(parsed);
+      }
+    } catch (err) {
+      pushToast(
+        err instanceof Error ? err.message : 'File backup gagal dibaca.',
+        'error'
+      );
+    } finally {
+      e.target.value = '';
+    }
+  };
+
+  return (
+    <div className="space-y-4 pb-20 lg:pb-6 max-w-4xl">
+      <div className="flex items-center gap-2">
+        <Settings className="w-5 h-5 stroke-[2.5]" />
+        <h2 className="font-display font-extrabold text-lg uppercase">
+          Pengaturan Warung & Backup
+        </h2>
+      </div>
+
+      {/* Connection Status Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        {/* Supabase Status */}
+        <div className="comic-card p-4 bg-white space-y-2.5">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              {isSupabaseConfigured && syncMode === 'cloud' ? (
+                <Cloud className="w-5 h-5 stroke-[2.5] text-emerald-600" />
+              ) : (
+                <CloudOff className="w-5 h-5 stroke-[2.5] text-amber-600" />
+              )}
+              <h3 className="font-display font-extrabold text-sm uppercase">
+                Supabase Cloud DB
+              </h3>
+            </div>
+            <span
+              className={`comic-badge ${
+                syncMode === 'cloud'
+                  ? 'bg-comic-green'
+                  : syncMode === 'error'
+                  ? 'bg-comic-red text-white'
+                  : 'bg-comic-yellow'
+              }`}
+            >
+              {syncMode === 'cloud'
+                ? 'TERHUBUNG'
+                : syncMode === 'syncing'
+                ? 'SYNC...'
+                : syncMode === 'error'
+                ? 'ERROR'
+                : 'MODE LOKAL'}
+            </span>
+          </div>
+          <p className="text-xs text-neutral-600 leading-snug">
+            {isSupabaseConfigured
+              ? 'Environment VITE_SUPABASE_URL terdeteksi. Data tersinkron ke cloud & tetap di-cache di browser.'
+              : 'Belum dikonfigurasi. Tambahkan VITE_SUPABASE_URL & VITE_SUPABASE_ANON_KEY di Vercel/.env untuk Cloud Sync.'}
+          </p>
+          {syncError && (
+            <p className="text-[11px] font-mono text-comic-red bg-comic-red/10 p-1.5 border-2 border-comic-red">
+              {syncError}
+            </p>
+          )}
+          <button
+            type="button"
+            onClick={() => refreshFromCloud()}
+            className="comic-btn-sm bg-comic-blue px-3 py-1.5 text-xs"
+          >
+            <RefreshCw className="w-3.5 h-3.5 stroke-[2.5]" />
+            Sinkron Ulang
+          </button>
+        </div>
+
+        {/* Telegram Status */}
+        <div className="comic-card p-4 bg-white space-y-2.5">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Send className="w-5 h-5 stroke-[2.5] text-sky-600" />
+              <h3 className="font-display font-extrabold text-sm uppercase">
+                Telegram Bot
+              </h3>
+            </div>
+            <span
+              className={`comic-badge ${
+                telegramStatus?.configured
+                  ? 'bg-comic-green'
+                  : 'bg-comic-yellow'
+              }`}
+            >
+              {telegramStatus?.configured ? 'AKTIF' : 'BELUM SET'}
+            </span>
+          </div>
+          <p className="text-xs text-neutral-600 leading-snug">
+            {telegramStatus?.configured
+              ? 'Token & Chat ID pemilik aktif di server. Notifikasi otomatis & perintah /hari /stok /tambah siap.'
+              : 'Set TELEGRAM_BOT_TOKEN & TELEGRAM_CHAT_ID di Vercel Environment Variables agar notifikasi & webhook aktif.'}
+          </p>
+          <button
+            type="button"
+            onClick={handleTestTelegram}
+            disabled={testingBot}
+            className="comic-btn-sm bg-comic-yellow px-3 py-1.5 text-xs"
+          >
+            <Send className="w-3.5 h-3.5 stroke-[2.5]" />
+            {testingBot ? 'Mengirim...' : 'Kirim Pesan Tes'}
+          </button>
+        </div>
+      </div>
+
+      {/* Store Profile Form */}
+      <form
+        onSubmit={handleSaveSettings}
+        className="comic-card p-4 sm:p-5 bg-white space-y-3"
+      >
+        <h3 className="font-display font-extrabold text-sm uppercase border-b-[3px] border-black pb-2">
+          Profil Warung & Struk
+        </h3>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label className="block text-xs font-display font-extrabold uppercase mb-1">
+              Nama Warung
+            </label>
+            <input
+              type="text"
+              value={storeName}
+              onChange={(e) => setStoreName(e.target.value)}
+              className="comic-input text-sm"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-display font-extrabold uppercase mb-1">
+              Nomor WhatsApp
+            </label>
+            <input
+              type="text"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              className="comic-input text-sm font-mono"
+            />
+          </div>
+        </div>
+
+        <div>
+          <label className="block text-xs font-display font-extrabold uppercase mb-1">
+            Alamat Warung
+          </label>
+          <input
+            type="text"
+            value={address}
+            onChange={(e) => setAddress(e.target.value)}
+            className="comic-input text-sm"
+          />
+        </div>
+
+        <div>
+          <label className="block text-xs font-display font-extrabold uppercase mb-1">
+            Pesan Kaki Struk
+          </label>
+          <textarea
+            rows={2}
+            value={receiptFooter}
+            onChange={(e) => setReceiptFooter(e.target.value)}
+            className="comic-input text-sm resize-none"
+          />
+        </div>
+
+        <label className="flex items-center gap-2.5 pt-1 cursor-pointer select-none">
+          <input
+            type="checkbox"
+            checked={telegramEnabled}
+            onChange={(e) => setTelegramEnabled(e.target.checked)}
+            className="w-4 h-4 accent-black border-2 border-black"
+          />
+          <span className="text-xs font-display font-bold">
+            Kirim notifikasi transaksi & restock otomatis ke Telegram
+          </span>
+        </label>
+
+        <div className="pt-1">
+          <button
+            type="submit"
+            className="comic-btn bg-comic-green px-5 py-2 text-sm"
+          >
+            Simpan Pengaturan
+          </button>
+        </div>
+      </form>
+
+      {/* Backup & Demo Data */}
+      <div className="comic-card p-4 sm:p-5 bg-white space-y-3">
+        <div className="flex items-center gap-2 border-b-[3px] border-black pb-2">
+          <Database className="w-4 h-4 stroke-[2.5]" />
+          <h3 className="font-display font-extrabold text-sm uppercase">
+            Backup Ganda (JSON) & Data Demo
+          </h3>
+        </div>
+        <p className="text-xs text-neutral-600">
+          Simpan salinan cadangan produk, transaksi, riwayat restock, dan buku kasbon ke file JSON agar data aman meskipun ganti HP atau internet terputus.
+        </p>
+
+        <div className="flex flex-wrap gap-2.5">
+          <button
+            type="button"
+            onClick={handleExport}
+            className="comic-btn bg-comic-yellow px-4 py-2 text-sm"
+          >
+            <Download className="w-4 h-4 stroke-[2.5]" />
+            Export JSON
+          </button>
+
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            className="comic-btn bg-comic-blue px-4 py-2 text-sm"
+          >
+            <Upload className="w-4 h-4 stroke-[2.5]" />
+            Import JSON
+          </button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="application/json,.json"
+            onChange={handleImportFile}
+            className="hidden"
+          />
+
+          <button
+            type="button"
+            onClick={() => loadDemoData(false)}
+            className="comic-btn bg-comic-purple px-4 py-2 text-sm"
+          >
+            <Sparkles className="w-4 h-4 stroke-[2.5]" />
+            Isi Data Demo (15 Produk)
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
