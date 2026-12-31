@@ -4,7 +4,8 @@ import {
   formatRupiah,
   getSupabaseAdmin,
   sendTelegramMessage,
-} from './_lib/supabaseAdmin';
+} from './_lib/supabaseAdmin.js';
+
 
 interface TelegramUpdate {
   message?: {
