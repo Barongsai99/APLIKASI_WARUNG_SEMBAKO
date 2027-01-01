@@ -1,3 +1,4 @@
+import { clearQrisImage, getQrisImage, saveQrisImage } from '../utils/qrisStorage';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Cloud,
@@ -16,6 +17,25 @@ import { checkTelegramStatus, sendTelegramNotify } from '../lib/telegram';
 import { usePosStore } from '../store/usePosStore';
 
 export function SettingsPage() {
+  const [qrisSrc, setQrisSrc] = useState('/qris-warung.png');
+  const [qrisMsg, setQrisMsg] = useState('');
+
+  useEffect(() => {
+    setQrisSrc(getQrisImage());
+  }, []);
+
+  const handleQrisUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const saved = await saveQrisImage(file);
+      setQrisSrc(saved);
+      setQrisMsg('QRIS berhasil disimpan (aktif tanpa rebuild APK).');
+    } catch (err) {
+      setQrisMsg(err instanceof Error ? err.message : 'Gagal upload QRIS.');
+    }
+    e.target.value = '';
+  };
   const {
     settings,
     products,
@@ -343,6 +363,28 @@ export function SettingsPage() {
           </button>
         </div>
       </div>
+      <div className="border-4 border-black bg-white p-4 space-y-3 shadow-brutal">
+        <h3 className="font-display font-extrabold text-sm uppercase">Gambar QRIS Warung</h3>
+        <div className="border-2 border-black p-2 bg-white flex justify-center">
+          <img src={qrisSrc} alt="Preview QRIS" className="max-h-52 object-contain" />
+        </div>
+        <input type="file" accept="image/*" onChange={handleQrisUpload} className="block w-full text-xs" />
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-xs text-gray-600">{qrisMsg}</span>
+          <button
+            type="button"
+            onClick={() => {
+              clearQrisImage();
+              setQrisSrc(getQrisImage());
+              setQrisMsg('Dikembalikan ke default.');
+            }}
+            className="px-3 py-1.5 border-2 border-black text-xs font-bold uppercase bg-gray-100"
+          >
+            Reset
+          </button>
+        </div>
+      </div>
+
     </div>
   );
 }

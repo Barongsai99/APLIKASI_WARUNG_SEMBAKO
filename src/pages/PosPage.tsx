@@ -17,6 +17,7 @@ import {
   type PaymentMethod,
   type Transaction,
 } from '../types';
+import { getQrisImage } from '../utils/qrisStorage';
 import { formatRupiah } from '../lib/format';
 import { usePosStore } from '../store/usePosStore';
 import { StockBadge } from '../components/comic/ComicUI';
@@ -48,6 +49,8 @@ export function PosPage({ onCartCountChange }: PosPageProps) {
   const [cashPaidInput, setCashPaidInput] = useState('');
   const [customerName, setCustomerName] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [qrisModalOpen, setQrisModalOpen] = useState(false);
+  const [qrisPreview, setQrisPreview] = useState('/qris-warung.png');
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [latestReceipt, setLatestReceipt] = useState<Transaction | null>(null);
 
@@ -150,20 +153,7 @@ export function PosPage({ onCartCountChange }: PosPageProps) {
     setCustomerName('');
   };
 
-  const handleCheckout = async () => {
-    if (cart.length === 0) {
-      pushToast('Keranjang masih kosong!', 'warning');
-      return;
-    }
-    if (paymentMethod === 'cash' && cashPaid < grandTotal) {
-      pushToast('Uang bayar kurang dari total belanja!', 'error');
-      return;
-    }
-    if (paymentMethod === 'kasbon' && !customerName.trim()) {
-      pushToast('Nama pelanggan wajib diisi untuk Kasbon!', 'warning');
-      return;
-    }
-
+  const executeCheckout = async () => {
     setSubmitting(true);
     try {
       const tx = await completeTransaction({
@@ -177,9 +167,31 @@ export function PosPage({ onCartCountChange }: PosPageProps) {
       setLatestReceipt(tx);
       clearCart();
       setMobileDrawerOpen(false);
+      setQrisModalOpen(false);
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const handleCheckout = async () => {
+    if (cart.length === 0) {
+      pushToast('Keranjang masih kosong!', 'warning');
+      return;
+    }
+    if (paymentMethod === 'cash' && cashPaid < grandTotal) {
+      pushToast('Uang bayar kurang dari total belanja!', 'error');
+      return;
+    }
+    if (paymentMethod === 'kasbon' && !customerName.trim()) {
+      pushToast('Nama pelanggan wajib diisi untuk Kasbon!', 'warning');
+      return;
+    }
+    if (paymentMethod === 'qris') {
+      setQrisPreview(getQrisImage());
+      setQrisModalOpen(true);
+      return;
+    }
+    await executeCheckout();
   };
 
   const cartPanelContent = (
@@ -636,5 +648,62 @@ export function PosPage({ onCartCountChange }: PosPageProps) {
         onClose={() => setLatestReceipt(null)}
       />
     </div>
+
+      {qrisModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+          <div className="w-full max-w-sm bg-white border-4 border-black shadow-brutal p-4 space-y-3">
+            <div className="flex items-center justify-between border-b-2 border-black pb-2">
+              <h3 className="font-display font-extrabold text-base uppercase">Konfirmasi QRIS</h3>
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() => setQrisModalOpen(false)}
+                className="px-2 py-0.5 border-2 border-black font-bold text-xs bg-gray-100"
+              >
+                Tutup
+              </button>
+            </div>
+
+            <div className="text-center space-y-1">
+              <p className="text-xs text-gray-600">Nominal harus dibayar</p>
+              <p className="font-display font-extrabold text-2xl">{formatRupiah(grandTotal)}</p>
+            </div>
+
+            <div className="bg-white border-2 border-black p-2 flex items-center justify-center">
+              <img
+                src={qrisPreview}
+                alt="QRIS Warung"
+                className="max-h-64 w-auto object-contain"
+                onError={(e) => {
+                  (e.currentTarget as HTMLImageElement).style.display = 'none';
+                }}
+              />
+            </div>
+
+            <p className="text-[11px] text-gray-600 text-center">
+              Pastikan pembeli sudah scan &amp; mutasi/notif masuk sebelum konfirmasi.
+            </p>
+
+            <div className="grid grid-cols-2 gap-2 pt-1">
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() => setQrisModalOpen(false)}
+                className="py-2.5 border-2 border-black font-bold text-xs uppercase bg-gray-100"
+              >
+                Batal / Ganti
+              </button>
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={executeCheckout}
+                className="py-2.5 border-2 border-black font-extrabold text-xs uppercase bg-comic-blue text-black disabled:opacity-50"
+              >
+                {submitting ? 'Menyimpan...' : 'Sudah Dibayar'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
   );
 }
