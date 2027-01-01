@@ -235,20 +235,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(200).json({ ok: true });
   }
 
-    const listText = lowItems
-      .map((p) => {
-        const badge = Number(p.stock) <= 0 ? '🔴 HABIS' : '🟡 MENIPIS';
-        return `${badge} — <b>${escapeHtml(p.name)}</b>: ${p.stock} ${escapeHtml(p.unit)} (min ${p.min_stock})`;
-      })
-      .join('\n');
-
-    await sendTelegramMessage(
-      [`⚠️ <b>DAFTAR STOK MENIPIS / HABIS (${lowItems.length})</b>`, '', listText].join('\n'),
-      chatId
-    );
-    return res.status(200).json({ ok: true });
-  }
-
   // Tambah stok: /tambah <nama_produk> <jumlah>
   if (command === '/tambah') {
     if (args.length < 2) {
