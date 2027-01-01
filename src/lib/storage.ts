@@ -52,9 +52,12 @@ export const localCache = {
   setSettings: (data: StoreSettings) => writeJson(KEYS.settings, data),
 };
 
+export type BackupExportTarget = 'share' | 'documents' | 'download';
+
 export async function downloadBackupJson(
-  payload: Omit<BackupPayload, 'app' | 'version' | 'exported_at'>
-): Promise<'native-share' | 'web-share' | 'download'> {
+  payload: Omit<BackupPayload, 'app' | 'version' | 'exported_at'>,
+  target: BackupExportTarget = 'share'
+): Promise<'native-share' | 'native-documents' | 'web-share' | 'download'> {
   const fullPayload: BackupPayload = {
     app: 'ilyasviel_pos',
     version: 1,
@@ -69,59 +72,81 @@ export async function downloadBackupJson(
   };
   const isNative = Boolean(win.Capacitor?.isNativePlatform?.());
 
-  if (isNative) {
-    try {
-      const dynamicImport = new Function('specifier', 'return import(specifier);') as (
-        specifier: string
-      ) => Promise<Record<string, unknown>>;
-      const fsMod = (await dynamicImport('@capacitor/filesystem').catch(() => null)) as {
-        Filesystem?: { writeFile: (opts: { path: string; data: string; directory: unknown }) => Promise<{ uri?: string }> };
-        Directory?: { Cache: unknown };
-      } | null;
-      const shareMod = (await dynamicImport('@capacitor/share').catch(() => null)) as {
-        Share?: { share: (opts: { title: string; text: string; url: string; dialogTitle: string }) => Promise<void> };
-      } | null;
+  if (isNative && target !== 'download') {
+    const dynamicImport = new Function('specifier', 'return import(specifier);') as (
+      specifier: string
+    ) => Promise<Record<string, unknown>>;
+    const fsMod = (await dynamicImport('@capacitor/filesystem').catch(() => null)) as {
+      Filesystem?: {
+        writeFile: (opts: {
+          path: string;
+          data: string;
+          directory: unknown;
+          recursive?: boolean;
+        }) => Promise<{ uri?: string }>;
+      };
+      Directory?: { Cache: unknown; Documents: unknown };
+    } | null;
+    const shareMod = (await dynamicImport('@capacitor/share').catch(() => null)) as {
+      Share?: {
+        share: (opts: {
+          title: string;
+          text: string;
+          url: string;
+          dialogTitle: string;
+        }) => Promise<void>;
+      };
+    } | null;
 
-      if (fsMod?.Filesystem && fsMod?.Directory) {
-        const bytes = new TextEncoder().encode(jsonText);
-        let binary = '';
-        for (let i = 0; i < bytes.length; i++) {
-          binary += String.fromCharCode(bytes[i]);
-        }
-        const base64Data = btoa(binary);
-
-        const writeRes = await fsMod.Filesystem.writeFile({
-          path: filename,
-          data: base64Data,
-          directory: fsMod.Directory.Cache,
-        });
-
-        if (shareMod?.Share && writeRes?.uri) {
-          await shareMod.Share.share({
-            title: 'Backup POS Warung',
-            text: 'Salinan cadangan JSON aplikasi POS Warung',
-            url: writeRes.uri,
-            dialogTitle: 'Simpan atau kirim file backup JSON',
-          });
-          return 'native-share';
-        }
+    if (fsMod?.Filesystem && fsMod?.Directory) {
+      const bytes = new TextEncoder().encode(jsonText);
+      let binary = '';
+      for (let i = 0; i < bytes.length; i++) {
+        binary += String.fromCharCode(bytes[i]);
       }
-    } catch {
-      // lanjut ke fallback di bawah
+      const base64Data = btoa(binary);
+
+      if (target === 'documents') {
+        await fsMod.Filesystem.writeFile({
+          path: `WarungPOS/${filename}`,
+          data: base64Data,
+          directory: fsMod.Directory.Documents,
+          recursive: true,
+        });
+        return 'native-documents';
+      }
+
+      const writeRes = await fsMod.Filesystem.writeFile({
+        path: filename,
+        data: base64Data,
+        directory: fsMod.Directory.Cache,
+      });
+
+      if (shareMod?.Share && writeRes?.uri) {
+        await shareMod.Share.share({
+          title: 'Backup POS Warung',
+          text: 'Salinan cadangan JSON aplikasi POS Warung',
+          url: writeRes.uri,
+          dialogTitle: 'Simpan atau kirim file backup JSON',
+        });
+        return 'native-share';
+      }
     }
   }
 
-  try {
-    const file = new File([jsonText], filename, { type: 'application/json' });
-    const nav = navigator as Navigator & {
-      canShare?: (data: ShareData) => boolean;
-    };
-    if (nav.share && (!nav.canShare || nav.canShare({ files: [file] }))) {
-      await nav.share({ files: [file], title: filename });
-      return 'web-share';
+  if (target === 'share') {
+    try {
+      const file = new File([jsonText], filename, { type: 'application/json' });
+      const nav = navigator as Navigator & {
+        canShare?: (data: ShareData) => boolean;
+      };
+      if (nav.share && (!nav.canShare || nav.canShare({ files: [file] }))) {
+        await nav.share({ files: [file], title: filename });
+        return 'web-share';
+      }
+    } catch {
+      // lanjut ke fallback download browser
     }
-  } catch {
-    // lanjut ke fallback download browser
   }
 
   const blob = new Blob([jsonText], { type: 'application/json' });
@@ -132,7 +157,7 @@ export async function downloadBackupJson(
   document.body.appendChild(a);
   a.click();
   a.remove();
-  URL.revokeObjectURL(url);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
   return 'download';
 }
 

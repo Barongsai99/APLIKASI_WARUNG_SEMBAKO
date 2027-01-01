@@ -11,7 +11,7 @@ import {
   Sparkles,
   Upload,
 } from 'lucide-react';
-import { downloadBackupJson, parseBackupJson } from '../lib/storage';
+import { downloadBackupJson, type BackupExportTarget, parseBackupJson } from '../lib/storage';
 import { isSupabaseConfigured } from '../lib/supabase';
 import { checkTelegramStatus, sendTelegramNotify } from '../lib/telegram';
 import { usePosStore } from '../store/usePosStore';
@@ -104,20 +104,32 @@ export function SettingsPage() {
     }
   };
 
-  const handleExport = async () => {
-    const mode = await downloadBackupJson({
-      products,
-      transactions,
-      restock_logs: restockLogs,
-      debts,
-      settings,
-    });
-    pushToast(
-      mode === 'native-share'
-        ? 'Menu simpan/kirim backup terbuka!'
-        : 'File backup JSON berhasil diproses!',
-      'success'
-    );
+  const handleExport = async (target: BackupExportTarget) => {
+    try {
+      const mode = await downloadBackupJson(
+        {
+          products,
+          transactions,
+          restock_logs: restockLogs,
+          debts,
+          settings,
+        },
+        target
+      );
+
+      if (mode === 'native-documents') {
+        pushToast('Backup tersimpan di Documents/WarungPOS/.', 'success');
+      } else if (mode === 'native-share' || mode === 'web-share') {
+        pushToast('Menu bagikan dibuka (pilih Drive / Files / chat).', 'success');
+      } else {
+        pushToast('File backup JSON diunduh.', 'success');
+      }
+    } catch (err) {
+      pushToast(
+        err instanceof Error ? err.message : 'Gagal mengekspor backup JSON.',
+        'warning'
+      );
+    }
   };
 
   const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -335,11 +347,27 @@ export function SettingsPage() {
         <div className="flex flex-wrap gap-2.5">
           <button
             type="button"
-            onClick={handleExport}
+            onClick={() => handleExport('share')}
             className="comic-btn bg-comic-yellow px-4 py-2 text-sm"
           >
             <Download className="w-4 h-4 stroke-[2.5]" />
-            Export JSON
+            Export (Drive / Share)
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleExport('documents')}
+            className="comic-btn bg-white px-4 py-2 text-sm"
+          >
+            Simpan ke Documents
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleExport('download')}
+            className="comic-btn bg-neutral-100 px-4 py-2 text-sm"
+          >
+            Unduh File
           </button>
 
           <button
