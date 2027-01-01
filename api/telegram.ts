@@ -210,7 +210,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const minStock = Number(item.min_stock ?? 0);
       const unit = item.unit ? ` ${escapeHtml(item.unit)}` : '';
 
-      let badge = '🟢';
+      let badge = '🟢 AMAN';
       if (stock <= 0) {
         badge = '🔴 HABIS';
         habis += 1;
@@ -218,7 +218,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         badge = '🟡 MENIPIS';
         menipis += 1;
       } else {
-        badge = '🟢 AMAN';
         aman += 1;
       }
 
@@ -230,8 +229,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       `🔴 Habis: <b>${habis}</b> | 🟡 Menipis: <b>${menipis}</b> | 🟢 Aman: <b>${aman}</b>`,
       '━━━━━━━━━━━━━━━━━━',
       ...lines,
-    ].join('
-');
+    ].join('\n');
 
     await sendTelegramMessage(reply, chatId);
     return res.status(200).json({ ok: true });
