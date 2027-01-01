@@ -151,6 +151,21 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       .filter((r) => r.payment_method === 'qris')
       .reduce((sum, r) => sum + Number(r.total || 0), 0);
 
+    const { data: debtRows, error: debtErr } = await supabase
+      .from('debts')
+      .select('remaining_amount, status')
+      .in('status', ['unpaid', 'partial']);
+
+    if (debtErr) {
+      await sendTelegramMessage(`❌ Gagal mengambil data kasbon: ${escapeHtml(debtErr.message)}`, chatId);
+      return res.status(200).json({ ok: false });
+    }
+
+    const sisaKasbonAktif = (debtRows || []).reduce(
+      (sum, d) => sum + Math.max(0, Number(d.remaining_amount || 0)),
+      0
+    );
+
     const reply = [
       `📊 <b>LAPORAN ${label}</b>`,
       '━━━━━━━━━━━━━━━━━━',
@@ -161,6 +176,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       `💵 Tunai: ${formatRupiah(tunaiTotal)}`,
       `📱 QRIS: ${formatRupiah(qrisTotal)}`,
       `📝 Kasbon Baru: ${formatRupiah(kasbonBaru)}`,
+      `📌 Sisa Kasbon Aktif: <b>${formatRupiah(sisaKasbonAktif)}</b>`,
     ].join('\n');
 
     await sendTelegramMessage(reply, chatId);
