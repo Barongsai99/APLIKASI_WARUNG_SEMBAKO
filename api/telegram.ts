@@ -191,21 +191,51 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       .order('stock', { ascending: true });
 
     if (error) {
-      await sendTelegramMessage(`❌ Gagal membaca stok: ${escapeHtml(error.message)}`, chatId);
+      await sendTelegramMessage(`❌ Gagal mengambil stok: ${escapeHtml(error.message)}`, chatId);
       return res.status(200).json({ ok: false });
     }
 
-    const lowItems = (products || []).filter(
-      (p) => Number(p.stock) <= Number(p.min_stock)
-    );
-
-    if (lowItems.length === 0) {
-      await sendTelegramMessage(
-        '✅ <b>Mantap Bos!</b> Semua stok produk dalam kondisi aman (di atas batas minimum).',
-        chatId
-      );
+    const list = products || [];
+    if (list.length === 0) {
+      await sendTelegramMessage('📦 Belum ada produk terdaftar di database.', chatId);
       return res.status(200).json({ ok: true });
     }
+
+    let habis = 0;
+    let menipis = 0;
+    let aman = 0;
+
+    const lines = list.map((item) => {
+      const stock = Number(item.stock ?? 0);
+      const minStock = Number(item.min_stock ?? 0);
+      const unit = item.unit ? ` ${escapeHtml(item.unit)}` : '';
+
+      let badge = '🟢';
+      if (stock <= 0) {
+        badge = '🔴 HABIS';
+        habis += 1;
+      } else if (stock <= minStock) {
+        badge = '🟡 MENIPIS';
+        menipis += 1;
+      } else {
+        badge = '🟢 AMAN';
+        aman += 1;
+      }
+
+      return `${badge} <b>${escapeHtml(item.name)}</b>: ${stock}${unit} (min: ${minStock})`;
+    });
+
+    const reply = [
+      `📦 <b>LAPORAN STOK (${list.length} PRODUK)</b>`,
+      `🔴 Habis: <b>${habis}</b> | 🟡 Menipis: <b>${menipis}</b> | 🟢 Aman: <b>${aman}</b>`,
+      '━━━━━━━━━━━━━━━━━━',
+      ...lines,
+    ].join('
+');
+
+    await sendTelegramMessage(reply, chatId);
+    return res.status(200).json({ ok: true });
+  }
 
     const listText = lowItems
       .map((p) => {
