@@ -8,10 +8,9 @@ import {
   RefreshCw,
   Send,
   Settings,
-  Sparkles,
   Upload,
 } from 'lucide-react';
-import { downloadBackupJson, type BackupExportTarget, parseBackupJson } from '../lib/storage';
+import { downloadBackupJson, parseBackupJson, type BackupExportTarget } from '../lib/storage';
 import { isSupabaseConfigured } from '../lib/supabase';
 import { checkTelegramStatus, sendTelegramNotify } from '../lib/telegram';
 import { usePosStore } from '../store/usePosStore';
@@ -46,7 +45,6 @@ export function SettingsPage() {
     syncError,
     refreshFromCloud,
     updateSettings,
-    loadDemoData,
     importBackup,
     pushToast,
   } = usePosStore();
@@ -104,7 +102,7 @@ export function SettingsPage() {
     }
   };
 
-  const handleExport = async (target: BackupExportTarget) => {
+  const handleExport = async (target: BackupExportTarget = 'share') => {
     try {
       const mode = await downloadBackupJson(
         {
@@ -116,19 +114,18 @@ export function SettingsPage() {
         },
         target
       );
-
-      if (mode === 'native-documents') {
-        pushToast('Backup tersimpan di Documents/WarungPOS/.', 'success');
-      } else if (mode === 'native-share' || mode === 'web-share') {
-        pushToast('Menu bagikan dibuka (pilih Drive / Files / chat).', 'success');
-      } else {
-        pushToast('File backup JSON diunduh.', 'success');
-      }
+      const msg =
+        mode === 'native-documents'
+          ? 'Backup tersimpan di Documents/WarungPOS!'
+          : mode === 'native-share'
+            ? 'Menu simpan/kirim backup terbuka!'
+            : mode === 'web-share'
+              ? 'File backup dibagikan!'
+              : 'File backup JSON diunduh (browser).';
+      pushToast(msg, 'success');
     } catch (err) {
-      pushToast(
-        err instanceof Error ? err.message : 'Gagal mengekspor backup JSON.',
-        'warning'
-      );
+      const detail = err instanceof Error ? err.message : String(err);
+      pushToast(`Gagal ekspor backup: ${detail}`, 'error');
     }
   };
 
@@ -337,18 +334,18 @@ export function SettingsPage() {
         <div className="flex items-center gap-2 border-b-[3px] border-black pb-2">
           <Database className="w-4 h-4 stroke-[2.5]" />
           <h3 className="font-display font-extrabold text-sm uppercase">
-            Backup Ganda (JSON) & Data Demo
+            Backup Ganda (JSON)
           </h3>
         </div>
         <p className="text-xs text-neutral-600">
           Simpan salinan cadangan produk, transaksi, riwayat restock, dan buku kasbon ke file JSON agar data aman meskipun ganti HP atau internet terputus.
         </p>
 
-        <div className="flex flex-wrap gap-2.5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           <button
             type="button"
             onClick={() => handleExport('share')}
-            className="comic-btn bg-comic-yellow px-4 py-2 text-sm"
+            className="comic-btn bg-comic-yellow px-4 py-2.5 text-sm flex items-center justify-center gap-2"
           >
             <Download className="w-4 h-4 stroke-[2.5]" />
             Export (Drive / Share)
@@ -357,7 +354,7 @@ export function SettingsPage() {
           <button
             type="button"
             onClick={() => handleExport('documents')}
-            className="comic-btn bg-white px-4 py-2 text-sm"
+            className="comic-btn bg-white px-4 py-2.5 text-sm flex items-center justify-center gap-2"
           >
             Simpan ke Documents
           </button>
@@ -365,7 +362,7 @@ export function SettingsPage() {
           <button
             type="button"
             onClick={() => handleExport('download')}
-            className="comic-btn bg-neutral-100 px-4 py-2 text-sm"
+            className="comic-btn bg-neutral-100 px-4 py-2.5 text-sm flex items-center justify-center gap-2"
           >
             Unduh File
           </button>
@@ -373,7 +370,7 @@ export function SettingsPage() {
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="comic-btn bg-comic-blue px-4 py-2 text-sm"
+            className="comic-btn bg-comic-blue px-4 py-2.5 text-sm flex items-center justify-center gap-2"
           >
             <Upload className="w-4 h-4 stroke-[2.5]" />
             Import JSON
@@ -385,15 +382,6 @@ export function SettingsPage() {
             onChange={handleImportFile}
             className="hidden"
           />
-
-          <button
-            type="button"
-            onClick={() => loadDemoData(false)}
-            className="comic-btn bg-comic-purple px-4 py-2 text-sm"
-          >
-            <Sparkles className="w-4 h-4 stroke-[2.5]" />
-            Isi Data Demo (15 Produk)
-          </button>
         </div>
       </div>
       <div className="border-4 border-black bg-white p-4 space-y-3 shadow-brutal">
@@ -418,6 +406,6 @@ export function SettingsPage() {
         </div>
       </div>
 
-    </div>
+      </div>
   );
 }

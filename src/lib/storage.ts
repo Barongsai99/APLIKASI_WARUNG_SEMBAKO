@@ -1,3 +1,6 @@
+import { Capacitor } from '@capacitor/core';
+import { Directory, Filesystem } from '@capacitor/filesystem';
+import { Share } from '@capacitor/share';
 import type {
   BackupPayload,
   DebtRecord,
@@ -67,71 +70,41 @@ export async function downloadBackupJson(
   const jsonText = JSON.stringify(fullPayload, null, 2);
   const filename = `backup-warung-${new Date().toISOString().slice(0, 10)}.json`;
 
-  const win = window as unknown as {
-    Capacitor?: { isNativePlatform?: () => boolean };
-  };
-  const isNative = Boolean(win.Capacitor?.isNativePlatform?.());
-
-  if (isNative && target !== 'download') {
-    const dynamicImport = new Function('specifier', 'return import(specifier);') as (
-      specifier: string
-    ) => Promise<Record<string, unknown>>;
-    const fsMod = (await dynamicImport('@capacitor/filesystem').catch(() => null)) as {
-      Filesystem?: {
-        writeFile: (opts: {
-          path: string;
-          data: string;
-          directory: unknown;
-          recursive?: boolean;
-        }) => Promise<{ uri?: string }>;
-      };
-      Directory?: { Cache: unknown; Documents: unknown };
-    } | null;
-    const shareMod = (await dynamicImport('@capacitor/share').catch(() => null)) as {
-      Share?: {
-        share: (opts: {
-          title: string;
-          text: string;
-          url: string;
-          dialogTitle: string;
-        }) => Promise<void>;
-      };
-    } | null;
-
-    if (fsMod?.Filesystem && fsMod?.Directory) {
-      const bytes = new TextEncoder().encode(jsonText);
-      let binary = '';
-      for (let i = 0; i < bytes.length; i++) {
-        binary += String.fromCharCode(bytes[i]);
-      }
-      const base64Data = btoa(binary);
-
-      if (target === 'documents') {
-        await fsMod.Filesystem.writeFile({
-          path: `WarungPOS/${filename}`,
-          data: base64Data,
-          directory: fsMod.Directory.Documents,
-          recursive: true,
-        });
-        return 'native-documents';
-      }
-
-      const writeRes = await fsMod.Filesystem.writeFile({
-        path: filename,
-        data: base64Data,
-        directory: fsMod.Directory.Cache,
-      });
-
-      if (shareMod?.Share && writeRes?.uri) {
-        await shareMod.Share.share({
-          title: 'Backup POS Warung',
-          text: 'Salinan cadangan JSON aplikasi POS Warung',
-          url: writeRes.uri,
-          dialogTitle: 'Simpan atau kirim file backup JSON',
-        });
-        return 'native-share';
-      }
+  if (Capacitor.isNativePlatform() && target !== 'download') {
+    const bytes = new TextEncoder().encode(jsonText);
+    let binary = '';
+    for (let i = 0; i < bytes.length; i++) {
+      binary += String.fromCharCode(bytes[i]);
     }
+    const base64Data = btoa(binary);
+
+    if (target === 'documents') {
+      await Filesystem.writeFile({
+        path: `WarungPOS/${filename}`,
+        data: base64Data,
+        directory: Directory.Documents,
+        recursive: true,
+      });
+      return 'native-documents';
+    }
+
+    const writeRes = await Filesystem.writeFile({
+      path: filename,
+      data: base64Data,
+      directory: Directory.Cache,
+    });
+
+    if (!writeRes.uri) {
+      throw new Error('Gagal mendapatkan URI file backup untuk dibagikan.');
+    }
+
+    await Share.share({
+      title: 'Backup POS Warung',
+      text: 'Salinan cadangan JSON aplikasi POS Warung',
+      url: writeRes.uri,
+      dialogTitle: 'Simpan atau kirim file backup JSON',
+    });
+    return 'native-share';
   }
 
   if (target === 'share') {
