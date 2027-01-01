@@ -71,8 +71,16 @@ export async function downloadBackupJson(
 
   if (isNative) {
     try {
-      const fsMod = await import('@capacitor/filesystem').catch(() => null);
-      const shareMod = await import('@capacitor/share').catch(() => null);
+      const dynamicImport = new Function('specifier', 'return import(specifier);') as (
+        specifier: string
+      ) => Promise<Record<string, unknown>>;
+      const fsMod = (await dynamicImport('@capacitor/filesystem').catch(() => null)) as {
+        Filesystem?: { writeFile: (opts: { path: string; data: string; directory: unknown }) => Promise<{ uri?: string }> };
+        Directory?: { Cache: unknown };
+      } | null;
+      const shareMod = (await dynamicImport('@capacitor/share').catch(() => null)) as {
+        Share?: { share: (opts: { title: string; text: string; url: string; dialogTitle: string }) => Promise<void> };
+      } | null;
 
       if (fsMod?.Filesystem && fsMod?.Directory) {
         const bytes = new TextEncoder().encode(jsonText);
