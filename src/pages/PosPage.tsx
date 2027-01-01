@@ -647,7 +647,6 @@ export function PosPage({ onCartCountChange }: PosPageProps) {
         transaction={latestReceipt}
         onClose={() => setLatestReceipt(null)}
       />
-    </div>
 
       {qrisModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
@@ -705,5 +704,6 @@ export function PosPage({ onCartCountChange }: PosPageProps) {
           </div>
         </div>
       )}
+    </div>
   );
 }
