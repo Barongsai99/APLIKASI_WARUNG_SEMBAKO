@@ -104,15 +104,20 @@ export function SettingsPage() {
     }
   };
 
-  const handleExport = () => {
-    downloadBackupJson({
+  const handleExport = async () => {
+    const mode = await downloadBackupJson({
       products,
       transactions,
       restock_logs: restockLogs,
       debts,
       settings,
     });
-    pushToast('File backup JSON berhasil diunduh!', 'success');
+    pushToast(
+      mode === 'native-share'
+        ? 'Menu simpan/kirim backup terbuka!'
+        : 'File backup JSON berhasil diproses!',
+      'success'
+    );
   };
 
   const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {

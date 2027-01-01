@@ -52,23 +52,80 @@ export const localCache = {
   setSettings: (data: StoreSettings) => writeJson(KEYS.settings, data),
 };
 
-export function downloadBackupJson(payload: Omit<BackupPayload, 'app' | 'version' | 'exported_at'>) {
-  const full: BackupPayload = {
+export async function downloadBackupJson(
+  payload: Omit<BackupPayload, 'app' | 'version' | 'exported_at'>
+): Promise<'native-share' | 'web-share' | 'download'> {
+  const fullPayload: BackupPayload = {
     app: 'ilyasviel_pos',
     version: 1,
     exported_at: new Date().toISOString(),
     ...payload,
   };
-  const blob = new Blob([JSON.stringify(full, null, 2)], {
-    type: 'application/json',
-  });
+  const jsonText = JSON.stringify(fullPayload, null, 2);
+  const filename = `backup-warung-${new Date().toISOString().slice(0, 10)}.json`;
+
+  const win = window as unknown as {
+    Capacitor?: { isNativePlatform?: () => boolean };
+  };
+  const isNative = Boolean(win.Capacitor?.isNativePlatform?.());
+
+  if (isNative) {
+    try {
+      const fsMod = await import('@capacitor/filesystem').catch(() => null);
+      const shareMod = await import('@capacitor/share').catch(() => null);
+
+      if (fsMod?.Filesystem && fsMod?.Directory) {
+        const bytes = new TextEncoder().encode(jsonText);
+        let binary = '';
+        for (let i = 0; i < bytes.length; i++) {
+          binary += String.fromCharCode(bytes[i]);
+        }
+        const base64Data = btoa(binary);
+
+        const writeRes = await fsMod.Filesystem.writeFile({
+          path: filename,
+          data: base64Data,
+          directory: fsMod.Directory.Cache,
+        });
+
+        if (shareMod?.Share && writeRes?.uri) {
+          await shareMod.Share.share({
+            title: 'Backup POS Warung',
+            text: 'Salinan cadangan JSON aplikasi POS Warung',
+            url: writeRes.uri,
+            dialogTitle: 'Simpan atau kirim file backup JSON',
+          });
+          return 'native-share';
+        }
+      }
+    } catch {
+      // lanjut ke fallback di bawah
+    }
+  }
+
+  try {
+    const file = new File([jsonText], filename, { type: 'application/json' });
+    const nav = navigator as Navigator & {
+      canShare?: (data: ShareData) => boolean;
+    };
+    if (nav.share && (!nav.canShare || nav.canShare({ files: [file] }))) {
+      await nav.share({ files: [file], title: filename });
+      return 'web-share';
+    }
+  } catch {
+    // lanjut ke fallback download browser
+  }
+
+  const blob = new Blob([jsonText], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
-  const datePart = new Date().toISOString().slice(0, 10);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `ilyasviel_pos-backup-${datePart}.json`;
+  a.download = filename;
+  document.body.appendChild(a);
   a.click();
+  a.remove();
   URL.revokeObjectURL(url);
+  return 'download';
 }
 
 export async function parseBackupJson(file: File): Promise<BackupPayload> {
