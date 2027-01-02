@@ -42,7 +42,7 @@ export function SettingsPage() {
     restockLogs,
     debts,
     syncMode,
-    syncPaused: syncPaused ?? false,
+    syncPaused = false,
     setSyncPaused,
     syncError,
     refreshFromCloud,
