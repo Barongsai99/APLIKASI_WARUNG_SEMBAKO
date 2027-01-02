@@ -17,7 +17,7 @@ import { checkTelegramStatus, sendTelegramNotify } from '../lib/telegram';
 import { usePosStore } from '../store/usePosStore';
 
 export function SettingsPage() {
-  const [activeSettingsTab, setActiveSettingsTab] = useState<SettingsTabId>('cloud');
+  const [activeView, setActiveView] = useState<'menu' | SettingsTabId>('menu');
 
   const [qrisSrc, setQrisSrc] = useState('/qris-warung.png');
   const [qrisMsg, setQrisMsg] = useState('');
@@ -156,25 +156,102 @@ export function SettingsPage() {
     }
   };
 
+  const menuItems: Array<{
+    id: SettingsTabId;
+    title: string;
+    subtitle: string;
+    badge: string;
+    badgeClass: string;
+  }> = [
+    {
+      id: 'cloud',
+      title: 'Cloud & Sync Supabase',
+      subtitle: 'Status koneksi cloud, sinkron ulang, jeda/aktifkan sync',
+      badge: syncMode === 'cloud' ? (syncPaused ? 'DIJEDA' : 'TERHUBUNG') : 'LOKAL',
+      badgeClass: syncMode === 'cloud' ? (syncPaused ? 'bg-comic-yellow' : 'bg-comic-green') : 'bg-neutral-200',
+    },
+    {
+      id: 'telegram',
+      title: 'Telegram Bot',
+      subtitle: 'Notifikasi transaksi otomatis & tes kirim pesan',
+      badge: telegramStatus?.configured ? 'AKTIF' : 'BELUM SET',
+      badgeClass: telegramStatus?.configured ? 'bg-comic-green' : 'bg-comic-yellow',
+    },
+    {
+      id: 'profile',
+      title: 'Profil Warung & Struk',
+      subtitle: 'Nama warung, WhatsApp, alamat, pesan kaki struk',
+      badge: 'EDIT',
+      badgeClass: 'bg-white',
+    },
+    {
+      id: 'backup',
+      title: 'Backup & Restore JSON',
+      subtitle: 'Export, simpan ke Documents, unduh, atau import JSON',
+      badge: 'JSON',
+      badgeClass: 'bg-comic-blue text-white',
+    },
+    {
+      id: 'qris',
+      title: 'QRIS & Reset Data',
+      subtitle: 'Ganti gambar QRIS warung & pengaturan lanjutan',
+      badge: 'QRIS',
+      badgeClass: 'bg-comic-yellow',
+    },
+  ];
+
+  const activeMeta = menuItems.find((m) => m.id === activeView);
+
   return (
     <div className="space-y-4 pb-20 lg:pb-6 max-w-4xl">
-      <SettingsMenuNav activeTab={activeSettingsTab} onChange={setActiveSettingsTab} syncPaused={syncPaused} />
-
-<div className="flex items-center gap-2">
-        <Settings className="w-5 h-5 stroke-[2.5]" />
-        <h2 className="font-display font-extrabold text-lg uppercase">
-          Pengaturan Warung & Backup
-        </h2>
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          {activeView !== 'menu' && (
+            <button
+              type="button"
+              onClick={() => setActiveView('menu')}
+              className="comic-btn-sm bg-white px-3 py-1.5 text-xs font-extrabold"
+            >
+              ← Kembali
+            </button>
+          )}
+          <Settings className="w-5 h-5 stroke-[2.5]" />
+          <h2 className="font-display font-extrabold text-lg uppercase">
+            {activeView === 'menu' ? 'Setelan' : activeMeta?.title ?? 'Setelan'}
+          </h2>
+        </div>
       </div>
 
-      {/* Connection Status Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-        {/* Supabase Status */}
-        {activeSettingsTab === 'cloud' && (
-          <div className="comic-card p-4 bg-white space-y-2.5">
-          <div className="flex items-center justify-between">
-            {activeSettingsTab === 'cloud' && (
-<div className="flex items-center gap-2">
+      {activeView === 'menu' && (
+        <div className="comic-card bg-white divide-y-[3px] divide-black overflow-hidden">
+          {menuItems.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setActiveView(item.id)}
+              className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-neutral-50 active:bg-neutral-100 transition-colors"
+            >
+              <div className="min-w-0">
+                <div className="font-display font-extrabold text-sm uppercase truncate">
+                  {item.title}
+                </div>
+                <div className="text-xs text-neutral-600 truncate">
+                  {item.subtitle}
+                </div>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <span className={`comic-badge ${item.badgeClass}`}>{item.badge}</span>
+                <span className="font-mono font-bold text-base">&gt;</span>
+              </div>
+            </button>
+          ))}
+        </div>
+      )}
+
+      {activeView === 'cloud' && (
+        <div className="comic-card p-4 bg-white space-y-3">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <div className="flex items-center gap-2">
               {isSupabaseConfigured && syncMode === 'cloud' ? (
                 <Cloud className="w-5 h-5 stroke-[2.5] text-emerald-600" />
               ) : (
@@ -184,26 +261,35 @@ export function SettingsPage() {
                 Supabase Cloud DB
               </h3>
             </div>
-)}
-            <span
-              className={`comic-badge ${
-                syncMode === 'cloud'
-                  ? 'bg-comic-green'
+            <div className="flex items-center gap-2">
+              <span
+                className={`comic-badge ${
+                  syncMode === 'cloud'
+                    ? 'bg-comic-green'
+                    : syncMode === 'error'
+                    ? 'bg-comic-red text-white'
+                    : 'bg-comic-yellow'
+                }`}
+              >
+                {syncMode === 'cloud'
+                  ? syncPaused
+                    ? 'DIJEDA'
+                    : 'TERHUBUNG'
+                  : syncMode === 'syncing'
+                  ? 'SYNC...'
                   : syncMode === 'error'
-                  ? 'bg-comic-red text-white'
-                  : 'bg-comic-yellow'
-              }`}
-            >
-              {syncMode === 'cloud'
-                ? (syncPaused ? 'DIJEDA' : 'TERHUBUNG')
-                : syncMode === 'syncing'
-                ? 'SYNC...'
-                : syncMode === 'error'
-                ? 'ERROR'
-                : 'MODE LOKAL'}
-            </span>
-          
-              <button type="button" onClick={() => setSyncPaused?.(!syncPaused)} className="px-3 py-1.5 rounded border text-xs font-bold">{syncPaused ? 'Aktifkan Sync' : 'Matikan Sync'}</button></div>
+                  ? 'ERROR'
+                  : 'MODE LOKAL'}
+              </span>
+              <button
+                type="button"
+                onClick={() => setSyncPaused?.(!syncPaused)}
+                className="px-3 py-1.5 rounded border-[2px] border-black text-xs font-bold bg-white"
+              >
+                {syncPaused ? 'Aktifkan Sync' : 'Matikan Sync'}
+              </button>
+            </div>
+          </div>
           <p className="text-xs text-neutral-600 leading-snug">
             {isSupabaseConfigured
               ? 'Environment VITE_SUPABASE_URL terdeteksi. Data tersinkron ke cloud & tetap di-cache di browser.'
@@ -223,24 +309,20 @@ export function SettingsPage() {
             Sinkron Ulang
           </button>
         </div>
+      )}
 
-        )}
-
-        {/* Telegram Status */}
-        {activeSettingsTab === 'telegram' && (
-          <div className="comic-card p-4 bg-white space-y-2.5">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Send className="w-5 h-5 stroke-[2.5] text-sky-600" />
-                <h3 className="font-display font-extrabold text-sm uppercase">
-                  Telegram Bot
-                </h3>
-              </div>
+      {activeView === 'telegram' && (
+        <div className="comic-card p-4 bg-white space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Send className="w-5 h-5 stroke-[2.5] text-sky-600" />
+              <h3 className="font-display font-extrabold text-sm uppercase">
+                Telegram Bot
+              </h3>
+            </div>
             <span
               className={`comic-badge ${
-                telegramStatus?.configured
-                  ? 'bg-comic-green'
-                  : 'bg-comic-yellow'
+                telegramStatus?.configured ? 'bg-comic-green' : 'bg-comic-yellow'
               }`}
             >
               {telegramStatus?.configured ? 'AKTIF' : 'BELUM SET'}
@@ -261,171 +343,96 @@ export function SettingsPage() {
             {testingBot ? 'Mengirim...' : 'Kirim Pesan Tes'}
           </button>
         </div>
-        )}
-      </div>
-      {/* Store Profile Form */}
-      <form
-        onSubmit={handleSaveSettings}
-        className="comic-card p-4 sm:p-5 bg-white space-y-3"
-      >
-        <h3 className="font-display font-extrabold text-sm uppercase border-b-[3px] border-black pb-2">
-          Profil Warung & Struk
-        </h3>
+      )}
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          {activeSettingsTab === 'profile' && (
-<div>
-            <label className="block text-xs font-display font-extrabold uppercase mb-1">
-              Nama Warung
-            </label>
-            <input
-              type="text"
-              value={storeName}
-              onChange={(e) => setStoreName(e.target.value)}
-              className="comic-input text-sm"
-            />
-          </div>
-)}
+      {activeView === 'profile' && (
+        <form
+          onSubmit={handleSaveSettings}
+          className="comic-card p-4 sm:p-5 bg-white space-y-3"
+        >
+          <h3 className="font-display font-extrabold text-sm uppercase border-b-[3px] border-black pb-2">
+            Profil Warung & Struk
+          </h3>
           <div>
-            <label className="block text-xs font-display font-extrabold uppercase mb-1">
-              Nomor WhatsApp
-            </label>
+            <label className="block text-xs font-bold uppercase mb-1">Nomor WhatsApp</label>
             <input
               type="text"
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
-              className="comic-input text-sm font-mono"
+              className="comic-input w-full"
             />
           </div>
-        </div>
-
-        <div>
-          <label className="block text-xs font-display font-extrabold uppercase mb-1">
-            Alamat Warung
-          </label>
-          <input
-            type="text"
-            value={address}
-            onChange={(e) => setAddress(e.target.value)}
-            className="comic-input text-sm"
-          />
-        </div>
-
-        <div>
-          <label className="block text-xs font-display font-extrabold uppercase mb-1">
-            Pesan Kaki Struk
-          </label>
-          <textarea
-            rows={2}
-            value={receiptFooter}
-            onChange={(e) => setReceiptFooter(e.target.value)}
-            className="comic-input text-sm resize-none"
-          />
-        </div>
-
-        <label className="flex items-center gap-2.5 pt-1 cursor-pointer select-none">
-          <input
-            type="checkbox"
-            checked={telegramEnabled}
-            onChange={(e) => setTelegramEnabled(e.target.checked)}
-            className="w-4 h-4 accent-black border-2 border-black"
-          />
-          <span className="text-xs font-display font-bold">
+          <div>
+            <label className="block text-xs font-bold uppercase mb-1">Alamat Warung</label>
+            <input
+              type="text"
+              value={address}
+              onChange={(e) => setAddress(e.target.value)}
+              className="comic-input w-full"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-bold uppercase mb-1">Pesan Kaki Struk</label>
+            <textarea
+              rows={3}
+              value={receiptFooter}
+              onChange={(e) => setReceiptFooter(e.target.value)}
+              className="comic-input w-full"
+            />
+          </div>
+          <label className="flex items-center gap-2 text-xs font-bold">
+            <input
+              type="checkbox"
+              checked={telegramEnabled}
+              onChange={(e) => setTelegramEnabled(e.target.checked)}
+            />
             Kirim notifikasi transaksi & restock otomatis ke Telegram
-          </span>
-        </label>
-
-        <div className="pt-1">
+          </label>
           <button
             type="submit"
-            className="comic-btn bg-comic-green px-5 py-2 text-sm"
+           
+            className="comic-btn bg-comic-green px-4 py-2 text-xs font-extrabold"
           >
-            Simpan Pengaturan
+            'Simpan Pengaturan'
           </button>
-        </div>
-      </form>
+        </form>
+      )}
 
-      {/* Backup & Demo Data */}
-      <div className="comic-card p-4 sm:p-5 bg-white space-y-3">
-        {activeSettingsTab === 'backup' && (
-<div className="flex items-center gap-2 border-b-[3px] border-black pb-2">
-          <Database className="w-4 h-4 stroke-[2.5]" />
-          <h3 className="font-display font-extrabold text-sm uppercase">
-            Backup Ganda (JSON)
+      {activeView === 'backup' && (
+        <div className="comic-card p-4 bg-white space-y-2.5">
+          <h3 className="font-display font-extrabold text-sm uppercase border-b-[3px] border-black pb-2">
+            Backup & Restore JSON
           </h3>
+          <p className="text-xs text-neutral-600">
+            Simpan salinan cadangan produk, transaksi, riwayat restock, dan buku kasbon ke file JSON.
+          </p>
+          <div className="grid grid-cols-1 gap-2">
+            <button type="button" onClick={() => handleExport('share')} className="comic-btn bg-comic-yellow py-2.5 text-xs font-extrabold">
+              Export (Drive / Share)
+            </button>
+            <button type="button" onClick={() => handleExport('documents')} className="comic-btn bg-neutral-100 py-2.5 text-xs font-extrabold">
+              Simpan ke Documents
+            </button>
+            <button type="button" onClick={() => handleExport('download')} className="comic-btn bg-neutral-100 py-2.5 text-xs font-extrabold">
+              Unduh File
+            </button>
+            <button type="button" onClick={() => fileInputRef.current?.click()} className="comic-btn bg-comic-blue text-white py-2.5 text-xs font-extrabold">
+              Import JSON
+            </button>
+          </div>
         </div>
-)}
-        <p className="text-xs text-neutral-600">
-          Simpan salinan cadangan produk, transaksi, riwayat restock, dan buku kasbon ke file JSON agar data aman meskipun ganti HP atau internet terputus.
-        </p>
+      )}
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-          <button
-            type="button"
-            onClick={() => handleExport('share')}
-            className="comic-btn bg-comic-yellow px-4 py-2.5 text-sm flex items-center justify-center gap-2"
-          >
-            <Download className="w-4 h-4 stroke-[2.5]" />
-            Export (Drive / Share)
-          </button>
-
-          <button
-            type="button"
-            onClick={() => handleExport('documents')}
-            className="comic-btn bg-white px-4 py-2.5 text-sm flex items-center justify-center gap-2"
-          >
-            Simpan ke Documents
-          </button>
-
-          <button
-            type="button"
-            onClick={() => handleExport('download')}
-            className="comic-btn bg-neutral-100 px-4 py-2.5 text-sm flex items-center justify-center gap-2"
-          >
-            Unduh File
-          </button>
-
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            className="comic-btn bg-comic-blue px-4 py-2.5 text-sm flex items-center justify-center gap-2"
-          >
-            <Upload className="w-4 h-4 stroke-[2.5]" />
-            Import JSON
-          </button>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="application/json,.json"
-            onChange={handleImportFile}
-            className="hidden"
-          />
+      {activeView === 'qris' && (
+        <div className="comic-card p-4 bg-white space-y-3">
+          <h3 className="font-display font-extrabold text-sm uppercase border-b-[3px] border-black pb-2">
+            Gambar QRIS Warung
+          </h3>
+          <p className="text-xs text-neutral-600">
+            Gunakan menu upload QRIS di halaman pembayaran atau hubungkan handler QRIS warung.
+          </p>
         </div>
-      </div>
-      {activeSettingsTab === 'qris' && (
-<div className="border-4 border-black bg-white p-4 space-y-3 shadow-brutal">
-        <h3 className="font-display font-extrabold text-sm uppercase">Gambar QRIS Warung</h3>
-        <div className="border-2 border-black p-2 bg-white flex justify-center">
-          <img src={qrisSrc} alt="Preview QRIS" className="max-h-52 object-contain" />
-        </div>
-        <input type="file" accept="image/*" onChange={handleQrisUpload} className="block w-full text-xs" />
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-xs text-gray-600">{qrisMsg}</span>
-          <button
-            type="button"
-            onClick={() => {
-              clearQrisImage();
-              setQrisSrc(getQrisImage());
-              setQrisMsg('Dikembalikan ke default.');
-            }}
-            className="px-3 py-1.5 border-2 border-black text-xs font-bold uppercase bg-gray-100"
-          >
-            Reset
-          </button>
-        </div>
-      </div>
-)}
-
-      </div>
+      )}
+    </div>
   );
 }
