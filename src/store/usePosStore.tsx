@@ -373,7 +373,7 @@ export function PosProvider({ children }: { children: React.ReactNode }) {
 
       const now = new Date().toISOString();
       const totalCost = unitCost * qtyAdded;
-      const mult = Math.max(0.0001, Number(1 ?? 1));
+      const mult = 1;
       const addedStock = qtyAdded * mult;
       const newStock = Number(product.stock || 0) + addedStock;
 
