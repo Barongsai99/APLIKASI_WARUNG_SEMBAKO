@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { downloadBackupJson, parseBackupJson, type BackupExportTarget } from '../lib/storage';
 import { isSupabaseConfigured } from '../lib/supabase';
+import { SettingsMenuNav, type SettingsTabId } from '../components/settings/SettingsMenuNav';
 import { checkTelegramStatus, sendTelegramNotify } from '../lib/telegram';
 import { usePosStore } from '../store/usePosStore';
 
