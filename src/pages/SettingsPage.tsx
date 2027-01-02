@@ -279,13 +279,13 @@ export function SettingsPage() {
       </div>
 
       {activeView === 'menu' && (
-        <div className="comic-card bg-white divide-y-[3px] divide-black overflow-hidden">
+        <div className="space-y-2.5">
           {menuItems.map((item) => (
             <button
               key={item.id}
               type="button"
               onClick={() => setActiveView(item.id)}
-              className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-neutral-50 active:bg-neutral-100 transition-colors"
+              className="w-full rounded-xl border-[3px] border-black bg-white px-4 py-3.5 shadow-[3px_3px_0px_#000] flex items-center justify-between gap-3 text-left hover:bg-[#FFFDF0] active:translate-x-[1px] active:translate-y-[1px] active:shadow-[1px_1px_0px_#000] transition-all"
             >
               <div className="min-w-0">
                 <div className="font-display font-extrabold text-sm uppercase truncate">
