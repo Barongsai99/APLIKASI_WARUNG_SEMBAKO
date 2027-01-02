@@ -535,7 +535,7 @@ export function InventoryPage() {
               <div>
                 <label className="block text-xs font-display font-extrabold uppercase mb-1">
                   <div className="flex flex-wrap gap-1.5">
-                {getQuickUnitPresets(restockTarget.unit, restockTarget.name).map((opt) => (
+                {getQuickUnitPresets(restockTarget.unit, restockTarget.name).map((opt: UnitOption) => (
                   <button
                     key={`${opt.unit_name}-${opt.multiplier}`}
                     type="button"

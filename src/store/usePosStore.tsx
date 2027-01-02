@@ -373,8 +373,8 @@ export function PosProvider({ children }: { children: React.ReactNode }) {
 
       const now = new Date().toISOString();
       const newStock = product.stock + effectiveQty;
-      const mult = Math.max(0.0001, Number((input as any)?.unitMultiplier ?? 1));
-      const effectiveQty = qtyAdded * mult;
+      const unitMultiplier = Math.max(0.0001, Number((restockInput as any)?.unitMultiplier ?? (typeof input !== 'undefined' ? 1 : 1) ?? 1));
+      const effectiveQty = qtyAdded * unitMultiplier;
       const totalCost = unitCost * qtyAdded;
 
       const log: RestockLog = {
