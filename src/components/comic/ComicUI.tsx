@@ -34,11 +34,11 @@ export function ComicModal({
       onClick={onClose}
     >
       <div
-        className={`w-full ${maxWidthClass} bg-comic-bg border-4 border-black shadow-brutal-xl my-auto animate-[popIn_0.12s_ease-out]`}
+        className={`w-full ${maxWidthClass} bg-comic-bg border-[3px] border-black rounded-xl shadow-[4px_4px_0px_#000] overflow-hidden my-auto animate-[popIn_0.12s_ease-out]`}
         onClick={(e) => e.stopPropagation()}
       >
         <div
-          className={`flex items-center justify-between px-4 py-3 border-b-4 border-black ${ACCENT_BG[accent]}`}
+          className={`flex items-center justify-between px-4 py-3 border-b-[3px] border-black ${ACCENT_BG[accent]}`}
         >
           <h3 className="font-display font-extrabold text-base sm:text-lg uppercase tracking-tight">
             {title}
@@ -46,7 +46,7 @@ export function ComicModal({
           <button
             type="button"
             onClick={onClose}
-            className="w-8 h-8 flex items-center justify-center bg-white text-black border-[3px] border-black shadow-brutal-sm hover:bg-comic-red hover:text-white active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all"
+            className="w-8 h-8 flex items-center justify-center bg-white text-black border-2 border-black rounded-lg shadow-[2px_2px_0px_#000] hover:bg-comic-red hover:text-white active:translate-x-[1.5px] active:translate-y-[1.5px] active:shadow-none transition-all"
             aria-label="Tutup modal"
           >
             <X className="w-4 h-4 stroke-[3]" />

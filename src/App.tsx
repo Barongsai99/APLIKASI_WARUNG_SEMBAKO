@@ -202,28 +202,24 @@ function AppShell() {
 
       {/* Main Content Area */}
       <div className="flex-1 min-w-0 flex flex-col">
-        {/* Top Bar with Mascot */}
-        <header className="bg-comic-bg/95 backdrop-blur border-b-4 border-black px-3 sm:px-5 py-2.5 sticky top-0 z-20 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-          <div className="flex md:hidden items-center justify-between">
-            <div className="flex items-center gap-2">
-              <div className="w-8 h-8 bg-comic-yellow border-[3px] border-black shadow-brutal-sm flex items-center justify-center">
-                <Store className="w-4 h-4 stroke-[2.5]" />
-              </div>
-              <h1 className="font-display font-extrabold text-base">
-                {settings.store_name}
-              </h1>
-            </div>
-            <span className="comic-badge bg-white text-[10px]">
-              {syncMode === 'cloud' ? '☁ CLOUD' : '💾 LOKAL'}
-            </span>
-          </div>
-
-          <div className="flex-1 max-w-2xl">
+        {/* Global Top Bar (Clean, no floating bubble, no CLOUD/OFFLINE pill) */}
+        <header className="bg-comic-yellow border-b-[3px] border-black px-3 sm:px-5 py-2 sticky top-0 z-20 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
             <MascotWidget
               mood={mascotState.mood}
               message={mascotState.message}
               compact
+              title={settings.store_name}
             />
+          </div>
+
+          <div className="flex items-center gap-1.5 text-[11px] font-display font-bold shrink-0">
+            <span
+              className={`w-2 h-2 rounded-full border border-black ${
+                syncMode === 'cloud' ? 'bg-emerald-500' : 'bg-amber-400'
+              }`}
+            />
+            <span>{syncMode === 'cloud' ? 'Online' : 'Lokal'}</span>
           </div>
         </header>
 
