@@ -51,6 +51,8 @@ interface PosContextValue {
   debts: DebtRecord[];
   settings: StoreSettings;
   syncMode: SyncMode;
+  syncPaused: boolean;
+  setSyncPaused: (paused: boolean) => void;
   syncError: string | null;
   loading: boolean;
   mascotFlash: { text: string; until: number } | null;
