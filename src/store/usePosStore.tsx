@@ -25,6 +25,7 @@ import { localCache } from '../lib/storage';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import { canSyncToCloud, isSyncPaused, setSyncPaused as persistSyncPaused } from '../lib/syncControl';
 import { sendTelegramNotify } from '../lib/telegram';
+import { calculateRestockAddition } from '../lib/unitConversion';
 
 export type SyncMode = 'cloud' | 'local' | 'syncing' | 'error' | 'paused';
 
@@ -361,11 +362,15 @@ export function PosProvider({ children }: { children: React.ReactNode }) {
       productId,
       qtyAdded,
       unitCost,
+      unitMultiplier = 1,
+      unitLabel,
       note = '',
     }: {
       productId: string;
       qtyAdded: number;
       unitCost: number;
+      unitMultiplier?: number;
+      unitLabel?: string;
       note?: string;
     }) => {
       const product = products.find((p) => p.id === productId);
@@ -373,9 +378,11 @@ export function PosProvider({ children }: { children: React.ReactNode }) {
 
       const now = new Date().toISOString();
       const totalCost = unitCost * qtyAdded;
-      const mult = 1;
-      const addedStock = qtyAdded * mult;
-      const newStock = Number(product.stock || 0) + addedStock;
+      const addedStock = calculateRestockAddition(qtyAdded, unitMultiplier);
+      const newStock = Number((Number(product.stock || 0) + addedStock).toFixed(4));
+      const finalNote = unitLabel && unitMultiplier !== 1
+        ? `[${qtyAdded} ${unitLabel} x${unitMultiplier}] ${note}`.trim()
+        : note;
 
       const log: RestockLog = {
         id: generateId(),
@@ -385,7 +392,7 @@ export function PosProvider({ children }: { children: React.ReactNode }) {
         unit_cost: unitCost,
         total_cost: totalCost,
         source: 'web',
-        note,
+        note: finalNote,
         created_at: now,
       };
 

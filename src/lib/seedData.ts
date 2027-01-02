@@ -165,6 +165,26 @@ export function createSeedProducts(): Product[] {
       stock: 11,
       min_stock: 3,
     },
+    {
+      name: 'Kabel NYM 2x1.5mm',
+      sku: 'ALT-001',
+      category: 'Alat & Listrik',
+      unit: 'meter',
+      cost_price: 8500,
+      sell_price: 12000,
+      stock: 50,
+      min_stock: 10,
+    },
+    {
+      name: 'Lampu LED 9W',
+      sku: 'ALT-002',
+      category: 'Alat & Listrik',
+      unit: 'set',
+      cost_price: 15000,
+      sell_price: 21000,
+      stock: 12,
+      min_stock: 4,
+    },
   ];
 
   return raw.map((item) => ({

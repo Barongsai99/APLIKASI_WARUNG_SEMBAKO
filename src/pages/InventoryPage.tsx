@@ -14,44 +14,13 @@ import {
   type Product,
 } from '../types';
 import { formatDateTime, formatRupiah } from '../lib/format';
+import {
+  calculateRestockAddition,
+  getQuickUnitPresets,
+  type UnitOption,
+} from '../lib/unitConversion';
 import { usePosStore } from '../store/usePosStore';
 import { ComicModal, StockBadge } from '../components/comic/ComicUI';
-
-type UnitOption = {
-  unit_name: string;
-  multiplier: number;
-  sell_price?: number;
-  is_base?: boolean;
-};
-
-function getQuickUnitPresets(baseUnit: string, productName = ''): UnitOption[] {
-  const cleanBase = (baseUnit || 'pcs').trim();
-  const lowerName = productName.toLowerCase();
-  const lowerBase = cleanBase.toLowerCase();
-  const baseOpt: UnitOption = { unit_name: cleanBase, multiplier: 1, sell_price: 0, is_base: true };
-
-  if (lowerBase.includes('liter') || lowerBase === 'l' || lowerName.includes('minyak')) {
-    return [
-      baseOpt,
-      { unit_name: '1/4 L', multiplier: 0.25, sell_price: 0 },
-      { unit_name: '1/2 L', multiplier: 0.5, sell_price: 0 },
-      { unit_name: 'Jerigen 5L', multiplier: 5, sell_price: 0 },
-    ];
-  }
-  if (lowerName.includes('ale') || lowerName.includes('aqua') || lowerName.includes('mie') || lowerBase === 'pcs' || lowerBase === 'botol') {
-    return [
-      baseOpt,
-      { unit_name: 'Renteng/Pak', multiplier: 10, sell_price: 0 },
-      { unit_name: 'Dus (24)', multiplier: 24, sell_price: 0 },
-      { unit_name: 'Dus (48)', multiplier: 48, sell_price: 0 },
-    ];
-  }
-  return [baseOpt];
-}
-
-function calculateRestockAddition(qty: number, multiplier: number): number {
-  return Number(qty || 0) * Math.max(0.0001, Number(multiplier || 1));
-}
 
 const EMPTY_FORM = {
   name: '',
@@ -141,8 +110,8 @@ export function InventoryPage() {
       unit: form.unit,
       cost_price: Math.max(0, Number(form.cost_price) || 0),
       sell_price: Math.max(0, Number(form.sell_price) || 0),
-      stock: Math.max(0, parseInt(form.stock, 10) || 0),
-      min_stock: Math.max(0, parseInt(form.min_stock, 10) || 0),
+      stock: Math.max(0, Number(form.stock) || 0),
+      min_stock: Math.max(0, Number(form.min_stock) || 0),
     };
 
     if (editing) {
@@ -157,7 +126,7 @@ export function InventoryPage() {
     setRestockTarget(product);
     setRestockQty('');
     setRestockMult(1);
-    setRestockUnitLabel('');
+    setRestockUnitLabel(product.unit);
     setRestockCost(String(product.cost_price));
     setRestockNote('');
   };
@@ -165,7 +134,7 @@ export function InventoryPage() {
   const handleRestockSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!restockTarget) return;
-    const qty = parseInt(restockQty, 10) || 0;
+    const qty = Number(restockQty) || 0;
     const unitCost = Math.max(0, Number(restockCost) || 0);
     if (qty <= 0) return;
 
@@ -253,10 +222,10 @@ export function InventoryPage() {
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="bg-comic-yellow border-b-4 border-black text-xs font-display font-extrabold uppercase">
+                  <tr className="bg-comic-yellow border-b-[3px] border-black text-xs font-display font-extrabold uppercase">
                     <th className="p-3">Produk</th>
                     <th className="p-3">Kategori</th>
-                    <th className="p-3 text-right">Harga Modal</th>
+                    <th className="p-3 text-right">Modal Restock</th>
                     <th className="p-3 text-right">Harga Jual</th>
                     <th className="p-3 text-right">Margin</th>
                     <th className="p-3 text-center">Stok</th>
@@ -285,7 +254,7 @@ export function InventoryPage() {
                             </div>
                           </td>
                           <td className="p-3">
-                            <span className="text-xs font-bold bg-comic-bg border-2 border-black px-2 py-0.5 whitespace-nowrap">
+                            <span className="text-xs font-bold bg-comic-bg border-2 border-black rounded-md px-2 py-0.5 whitespace-nowrap">
                               {p.category}
                             </span>
                           </td>
@@ -351,7 +320,7 @@ export function InventoryPage() {
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="bg-comic-blue border-b-4 border-black text-xs font-display font-extrabold uppercase">
+                <tr className="bg-comic-blue border-b-[3px] border-black text-xs font-display font-extrabold uppercase">
                   <th className="p-3">Waktu</th>
                   <th className="p-3">Produk</th>
                   <th className="p-3 text-center">Jumlah Masuk</th>
@@ -420,7 +389,7 @@ export function InventoryPage() {
               type="text"
               value={form.name}
               onChange={(e) => setForm({ ...form, name: e.target.value })}
-              placeholder="Contoh: Minyak Goreng Bimoli 2L"
+              placeholder="Contoh: Kabel NYM 2x1.5mm / Minyak Goreng"
               className="comic-input text-sm"
             />
           </div>
@@ -434,7 +403,7 @@ export function InventoryPage() {
                 type="text"
                 value={form.sku}
                 onChange={(e) => setForm({ ...form, sku: e.target.value })}
-                placeholder="MYK-002"
+                placeholder="ALT-001"
                 className="comic-input text-sm font-mono"
               />
             </div>
@@ -476,7 +445,7 @@ export function InventoryPage() {
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-display font-extrabold uppercase mb-1">
-                Harga Modal (Rp) *
+                Modal Restock (Rp) *
               </label>
               <input
                 required
@@ -489,7 +458,7 @@ export function InventoryPage() {
             </div>
             <div>
               <label className="block text-xs font-display font-extrabold uppercase mb-1">
-                Harga Jual (Rp) *
+                Harga Jual Harian (Rp) *
               </label>
               <input
                 required
@@ -510,6 +479,7 @@ export function InventoryPage() {
               <input
                 required
                 type="number"
+                step="0.01"
                 min={0}
                 value={form.stock}
                 onChange={(e) => setForm({ ...form, stock: e.target.value })}
@@ -523,6 +493,7 @@ export function InventoryPage() {
               <input
                 required
                 type="number"
+                step="0.01"
                 min={0}
                 value={form.min_stock}
                 onChange={(e) => setForm({ ...form, min_stock: e.target.value })}
@@ -558,20 +529,27 @@ export function InventoryPage() {
       >
         {restockTarget && (
           <form onSubmit={handleRestockSubmit} className="space-y-3">
-            <div className="bg-white border-[3px] border-black p-3">
+            <div className="bg-white border-2 border-black rounded-xl p-3">
               <p className="font-display font-extrabold text-base">
                 {restockTarget.name}
               </p>
               <p className="font-mono text-xs text-neutral-600 mt-0.5">
-                Stok saat ini: <b>{restockTarget.stock} {restockTarget.unit}</b> • Modal lama: {formatRupiah(restockTarget.cost_price)}
+                Stok saat ini: <b>{restockTarget.stock} {restockTarget.unit}</b> • Modal lama: {formatRupiah(restockTarget.cost_price)} • Jual harian: {formatRupiah(restockTarget.sell_price)}
               </p>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-display font-extrabold uppercase mb-1">
-                  <div className="flex flex-wrap gap-1.5">
-                {getQuickUnitPresets(restockTarget.unit, restockTarget.name).map((opt: UnitOption) => (
+            <div className="space-y-1.5">
+              <label className="block text-xs font-display font-extrabold uppercase">
+                Preset Satuan Restock
+              </label>
+              <div className="flex flex-wrap gap-1.5">
+                {getQuickUnitPresets(
+                  restockTarget.unit,
+                  restockTarget.name,
+                  restockTarget.category,
+                  restockTarget.custom_unit_name,
+                  restockTarget.custom_unit_factor
+                ).map((opt: UnitOption) => (
                   <button
                     key={`${opt.unit_name}-${opt.multiplier}`}
                     type="button"
@@ -579,7 +557,7 @@ export function InventoryPage() {
                       setRestockUnitLabel(opt.unit_name);
                       setRestockMult(opt.multiplier);
                     }}
-                    className={`px-2.5 py-1 rounded border-2 border-black text-xs font-bold ${
+                    className={`px-2.5 py-1 rounded-lg border-2 border-black text-xs font-bold ${
                       restockMult === opt.multiplier
                         ? 'bg-amber-300 text-black'
                         : 'bg-white text-neutral-700'
@@ -589,12 +567,18 @@ export function InventoryPage() {
                   </button>
                 ))}
               </div>
-              Jumlah Masuk ({restockTarget.unit}) *
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-display font-extrabold uppercase mb-1">
+                  Jumlah Masuk ({restockUnitLabel || restockTarget.unit}) *
                 </label>
                 <input
                   required
                   type="number"
-                  min={1}
+                  step="0.01"
+                  min={0.01}
                   value={restockQty}
                   onChange={(e) => setRestockQty(e.target.value)}
                   placeholder="Contoh: 20"
@@ -603,7 +587,7 @@ export function InventoryPage() {
               </div>
               <div>
                 <label className="block text-xs font-display font-extrabold uppercase mb-1">
-                  Harga Modal / {restockTarget.unit}
+                  Modal / {restockUnitLabel || restockTarget.unit}
                 </label>
                 <input
                   required
@@ -618,22 +602,28 @@ export function InventoryPage() {
 
             <div>
               <label className="block text-xs font-display font-extrabold uppercase mb-1">
-                Catatan / Supplier (Opsional)
+                Catatan / Sales / Supplier (Opsional)
               </label>
               <input
                 type="text"
                 value={restockNote}
                 onChange={(e) => setRestockNote(e.target.value)}
-                placeholder="Contoh: Belanja di Pasar Induk"
+                placeholder="Contoh: Sales harian / Pasar Induk"
                 className="comic-input text-sm"
               />
             </div>
 
             {Number(restockQty) > 0 && (
-              <div className="bg-comic-green/35 border-[3px] border-black p-2.5 flex justify-between text-xs font-display font-extrabold">
-                <span>Stok Baru: {restockTarget.stock + calculateRestockAddition(parseInt(restockQty, 10) || 0, restockMult)} {restockTarget.unit}</span>
+              <div className="bg-comic-green/35 border-2 border-black rounded-xl p-2.5 flex justify-between text-xs font-display font-extrabold">
+                <span>
+                  Stok Baru:{' '}
+                  {restockTarget.stock +
+                    calculateRestockAddition(Number(restockQty) || 0, restockMult)}{' '}
+                  {restockTarget.unit}
+                </span>
                 <span className="font-mono">
-                  Total Modal: {formatRupiah((parseInt(restockQty, 10) || 0) * (Number(restockCost) || 0))}
+                  Total Modal:{' '}
+                  {formatRupiah((Number(restockQty) || 0) * (Number(restockCost) || 0))}
                 </span>
               </div>
             )}
