@@ -406,7 +406,7 @@ export function SettingsPage() {
           onSubmit={handleSaveSettings}
           className="comic-card p-4 sm:p-5 bg-white space-y-3"
         >
-          <h3 className="font-display font-extrabold text-sm uppercase border-b-[3px] border-black pb-2">
+          <h3 className="font-display font-extrabold text-sm uppercase border-b-2 border-black pb-2">
             Profil Warung & Struk
           </h3>
           <div>
@@ -449,14 +449,14 @@ export function SettingsPage() {
            
             className="comic-btn bg-comic-green px-4 py-2 text-xs font-extrabold"
           >
-            'Simpan Pengaturan'
+            Simpan Pengaturan
           </button>
         </form>
       )}
 
       {activeView === 'backup' && (
         <div className="comic-card p-4 bg-white space-y-2.5">
-          <h3 className="font-display font-extrabold text-sm uppercase border-b-[3px] border-black pb-2">
+          <h3 className="font-display font-extrabold text-sm uppercase border-b-2 border-black pb-2">
             Backup & Restore JSON
           </h3>
           <p className="text-xs text-neutral-600">
@@ -475,24 +475,31 @@ export function SettingsPage() {
             <button type="button" onClick={() => fileInputRef.current?.click()} className="comic-btn bg-comic-blue text-white py-2.5 text-xs font-extrabold">
               Import JSON
             </button>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="application/json,.json"
+              onChange={handleImportFile}
+              className="hidden"
+            />
           </div>
         </div>
       )}
 
       {activeView === 'qris' && (
         <div className="comic-card p-4 bg-white space-y-3">
-          <h3 className="font-display font-extrabold text-sm uppercase border-b-[3px] border-black pb-2">
+          <h3 className="font-display font-extrabold text-sm uppercase border-b-2 border-black pb-2">
             Gambar QRIS Warung
           </h3>
           
-          <div className="flex flex-col items-center gap-3 p-3 border-[2px] border-black bg-neutral-50">
+          <div className="flex flex-col items-center gap-3 p-3 border-2 border-black rounded-xl bg-neutral-50">
             <img
               src={qrisPreview}
               alt="Preview QRIS Warung"
               onError={(e) => {
                 (e.currentTarget as HTMLImageElement).style.display = 'none';
               }}
-              className="max-h-56 w-auto object-contain border-[2px] border-black bg-white p-1"
+              className="max-h-56 w-auto object-contain border-2 border-black rounded-lg bg-white p-1"
             />
             <input
               ref={qrisFileInputRef}

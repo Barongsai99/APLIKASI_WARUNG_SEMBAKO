@@ -203,7 +203,7 @@ export function ReportsPage() {
                     {day.total > 0 ? formatRupiahShort(day.total) : '0'}
                   </span>
                   <div
-                    className={`w-full border-[3px] border-black transition-all ${
+                    className={`w-full border-2 border-black rounded-t-lg transition-all ${
                       day.total > 0
                         ? isToday
                           ? 'bg-comic-green shadow-[2px_0px_0px_#000]'
@@ -248,7 +248,7 @@ export function ReportsPage() {
               {topProducts.map((item, idx) => (
                 <div
                   key={item.name}
-                  className="flex items-center gap-2.5 p-2 border-2 border-black bg-comic-bg"
+                  className="flex items-center gap-2.5 p-2 border-2 border-black rounded-lg bg-comic-bg"
                 >
                   <span
                     className={`w-6 h-6 shrink-0 border-2 border-black font-mono font-extrabold text-xs flex items-center justify-center ${
@@ -269,7 +269,7 @@ export function ReportsPage() {
                       {formatRupiah(item.revenue)}
                     </p>
                   </div>
-                  <span className="font-mono font-extrabold text-xs bg-white border-2 border-black px-1.5 py-0.5">
+                  <span className="font-mono font-extrabold text-xs bg-white border-2 border-black rounded-md px-1.5 py-0.5">
                     {item.qty}×
                   </span>
                 </div>
@@ -281,7 +281,7 @@ export function ReportsPage() {
 
       {/* Transaction History */}
       <div className="comic-card overflow-hidden bg-white">
-        <div className="px-4 py-3 bg-comic-blue border-b-4 border-black flex items-center justify-between">
+        <div className="px-4 py-3 bg-comic-blue border-b-[3px] border-black flex items-center justify-between">
           <h3 className="font-display font-extrabold text-sm uppercase">
             Riwayat Transaksi ({periodTx.length})
           </h3>

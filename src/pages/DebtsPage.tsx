@@ -140,7 +140,7 @@ export function DebtsPage() {
             <div key={debt.id} className="comic-card p-4 bg-white flex flex-col gap-3">
               <div className="flex items-start justify-between gap-2">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-10 h-10 bg-comic-yellow border-[3px] border-black shadow-brutal-sm flex items-center justify-center shrink-0">
+                  <div className="w-10 h-10 bg-comic-yellow border-2 border-black rounded-xl shadow-[2px_2px_0px_#000] flex items-center justify-center shrink-0">
                     <User className="w-5 h-5 stroke-[2.5]" />
                   </div>
                   <div>
@@ -169,7 +169,7 @@ export function DebtsPage() {
                 </span>
               </div>
 
-              <div className="bg-comic-bg border-2 border-black p-2.5 text-xs">
+              <div className="bg-comic-bg border-2 border-black rounded-xl p-2.5 text-xs">
                 <p className="font-display font-bold uppercase text-[10px] text-neutral-500 mb-0.5">
                   Barang Diutang
                 </p>
@@ -177,15 +177,15 @@ export function DebtsPage() {
               </div>
 
               <div className="grid grid-cols-3 gap-2 text-center font-mono text-xs">
-                <div className="border-2 border-black p-1.5 bg-white">
+                <div className="border-2 border-black rounded-lg p-1.5 bg-white">
                   <p className="text-[10px] font-display uppercase text-neutral-500">Total</p>
                   <p className="font-extrabold">{formatRupiah(debt.original_amount)}</p>
                 </div>
-                <div className="border-2 border-black p-1.5 bg-comic-green/20">
+                <div className="border-2 border-black rounded-lg p-1.5 bg-comic-green/20">
                   <p className="text-[10px] font-display uppercase text-neutral-600">Dibayar</p>
                   <p className="font-extrabold">{formatRupiah(debt.paid_amount)}</p>
                 </div>
-                <div className="border-2 border-black p-1.5 bg-comic-red/15">
+                <div className="border-2 border-black rounded-lg p-1.5 bg-comic-red/15">
                   <p className="text-[10px] font-display uppercase text-neutral-600">Sisa</p>
                   <p className="font-extrabold text-comic-red">
                     {formatRupiah(debt.remaining_amount)}
@@ -243,7 +243,7 @@ export function DebtsPage() {
       >
         {payTarget && (
           <form onSubmit={handlePaySubmit} className="space-y-3">
-            <div className="bg-white border-[3px] border-black p-3">
+            <div className="bg-white border-2 border-black rounded-xl p-3">
               <p className="font-display font-extrabold text-base">
                 {payTarget.customer_name}
               </p>
@@ -296,7 +296,7 @@ export function DebtsPage() {
                 <button
                   type="button"
                   onClick={() => setPayMethod('cash')}
-                  className={`py-2 border-[3px] border-black font-display font-extrabold text-xs ${
+                  className={`py-2 border-2 border-black rounded-lg font-display font-extrabold text-xs ${
                     payMethod === 'cash' ? 'bg-comic-green shadow-brutal-sm' : 'bg-white'
                   }`}
                 >
@@ -305,7 +305,7 @@ export function DebtsPage() {
                 <button
                   type="button"
                   onClick={() => setPayMethod('qris')}
-                  className={`py-2 border-[3px] border-black font-display font-extrabold text-xs ${
+                  className={`py-2 border-2 border-black rounded-lg font-display font-extrabold text-xs ${
                     payMethod === 'qris' ? 'bg-comic-blue shadow-brutal-sm' : 'bg-white'
                   }`}
                 >
