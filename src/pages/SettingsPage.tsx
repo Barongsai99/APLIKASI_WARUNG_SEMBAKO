@@ -158,6 +158,8 @@ export function SettingsPage() {
 
   return (
     <div className="space-y-4 pb-20 lg:pb-6 max-w-4xl">
+<SettingsMenuNav activeTab={activeSettingsTab} onChange={setActiveSettingsTab} syncPaused={syncPaused} />
+      
       <div className="flex items-center gap-2">
         <Settings className="w-5 h-5 stroke-[2.5]" />
         <h2 className="font-display font-extrabold text-lg uppercase">
