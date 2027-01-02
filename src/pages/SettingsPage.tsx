@@ -158,9 +158,9 @@ export function SettingsPage() {
 
   return (
     <div className="space-y-4 pb-20 lg:pb-6 max-w-4xl">
-<div className="mb-2"><SettingsMenuNav activeTab={activeSettingsTab} onChange={setActiveSettingsTab} syncPaused={syncPaused} /></div>
-      
-      <div className="flex items-center gap-2">
+      <SettingsMenuNav activeTab={activeSettingsTab} onChange={setActiveSettingsTab} syncPaused={syncPaused} />
+
+<div className="flex items-center gap-2">
         <Settings className="w-5 h-5 stroke-[2.5]" />
         <h2 className="font-display font-extrabold text-lg uppercase">
           Pengaturan Warung & Backup
@@ -170,7 +170,8 @@ export function SettingsPage() {
       {/* Connection Status Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
         {/* Supabase Status */}
-        <div className="comic-card p-4 bg-white space-y-2.5">
+        {activeSettingsTab === 'cloud' && (
+          <div className="comic-card p-4 bg-white space-y-2.5">
           <div className="flex items-center justify-between">
             {activeSettingsTab === 'cloud' && (
 <div className="flex items-center gap-2">
@@ -222,21 +223,19 @@ export function SettingsPage() {
             Sinkron Ulang
           </button>
         </div>
+
         )}
 
-
         {/* Telegram Status */}
-        <div className="comic-card p-4 bg-white space-y-2.5">
-          {activeSettingsTab === 'telegram' && (
-          <div className=\"comic-card p-4 bg-white space-y-2.5\">
+        {activeSettingsTab === 'telegram' && (
+          <div className="comic-card p-4 bg-white space-y-2.5">
             <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Send className="w-5 h-5 stroke-[2.5] text-sky-600" />
-              <h3 className="font-display font-extrabold text-sm uppercase">
-                Telegram Bot
-              </h3>
-            </div>
-}
+              <div className="flex items-center gap-2">
+                <Send className="w-5 h-5 stroke-[2.5] text-sky-600" />
+                <h3 className="font-display font-extrabold text-sm uppercase">
+                  Telegram Bot
+                </h3>
+              </div>
             <span
               className={`comic-badge ${
                 telegramStatus?.configured
@@ -262,8 +261,8 @@ export function SettingsPage() {
             {testingBot ? 'Mengirim...' : 'Kirim Pesan Tes'}
           </button>
         </div>
+        )}
       </div>
-
       {/* Store Profile Form */}
       <form
         onSubmit={handleSaveSettings}
