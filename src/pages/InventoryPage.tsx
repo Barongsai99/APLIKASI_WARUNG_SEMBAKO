@@ -52,6 +52,8 @@ export function InventoryPage() {
   const [restockQty, setRestockQty] = useState('');
   const [restockCost, setRestockCost] = useState('');
   const [restockNote, setRestockNote] = useState('');
+  const [restockUnitLabel, setRestockUnitLabel] = useState('');
+  const [restockMult, setRestockMult] = useState(1);
 
   const lowStockCount = useMemo(
     () => products.filter((p) => p.stock <= p.min_stock).length,
@@ -118,6 +120,8 @@ export function InventoryPage() {
   const openRestockModal = (product: Product) => {
     setRestockTarget(product);
     setRestockQty('');
+    setRestockMult(1);
+    setRestockUnitLabel('');
     setRestockCost(String(product.cost_price));
     setRestockNote('');
   };
@@ -133,6 +137,8 @@ export function InventoryPage() {
       productId: restockTarget.id,
       qtyAdded: qty,
       unitCost,
+      unitMultiplier: restockMult,
+      unitLabel: restockUnitLabel || restockTarget.unit,
       note: restockNote.trim(),
     });
     setRestockTarget(null);
@@ -528,7 +534,26 @@ export function InventoryPage() {
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-display font-extrabold uppercase mb-1">
-                  Jumlah Masuk ({restockTarget.unit}) *
+                  <div className="flex flex-wrap gap-1.5">
+                {getQuickUnitPresets(restockTarget.unit, restockTarget.name).map((opt) => (
+                  <button
+                    key={`${opt.unit_name}-${opt.multiplier}`}
+                    type="button"
+                    onClick={() => {
+                      setRestockUnitLabel(opt.unit_name);
+                      setRestockMult(opt.multiplier);
+                    }}
+                    className={`px-2.5 py-1 rounded border-2 border-black text-xs font-bold ${
+                      restockMult === opt.multiplier
+                        ? 'bg-amber-300 text-black'
+                        : 'bg-white text-neutral-700'
+                    }`}
+                  >
+                    {opt.unit_name} (x{opt.multiplier})
+                  </button>
+                ))}
+              </div>
+              Jumlah Masuk ({restockTarget.unit}) *
                 </label>
                 <input
                   required
@@ -570,7 +595,7 @@ export function InventoryPage() {
 
             {Number(restockQty) > 0 && (
               <div className="bg-comic-green/35 border-[3px] border-black p-2.5 flex justify-between text-xs font-display font-extrabold">
-                <span>Stok Baru: {restockTarget.stock + (parseInt(restockQty, 10) || 0)} {restockTarget.unit}</span>
+                <span>Stok Baru: {restockTarget.stock + calculateRestockAddition(parseInt(restockQty, 10) || 0, restockMult)} {restockTarget.unit}</span>
                 <span className="font-mono">
                   Total Modal: {formatRupiah((parseInt(restockQty, 10) || 0) * (Number(restockCost) || 0))}
                 </span>

@@ -67,6 +67,8 @@ interface PosContextValue {
     productId: string;
     qtyAdded: number;
     unitCost: number;
+    unitMultiplier?: number;
+    unitLabel?: string;
     note?: string;
   }) => Promise<void>;
   completeTransaction: (input: CheckoutInput) => Promise<Transaction>;
@@ -370,7 +372,9 @@ export function PosProvider({ children }: { children: React.ReactNode }) {
       if (!product) return;
 
       const now = new Date().toISOString();
-      const newStock = product.stock + qtyAdded;
+      const newStock = product.stock + effectiveQty;
+      const mult = Math.max(0.0001, Number((input as any)?.unitMultiplier ?? 1));
+      const effectiveQty = qtyAdded * mult;
       const totalCost = unitCost * qtyAdded;
 
       const log: RestockLog = {
@@ -402,7 +406,7 @@ export function PosProvider({ children }: { children: React.ReactNode }) {
         await supabase.from('restock_logs').insert(log);
       }
 
-      flashMascot(`Mantap! Stok ${product.name} +${qtyAdded} ${product.unit}!`);
+      flashMascot(`Mantap! Stok ${product.name} +${effectiveQty} ${product.unit}!`);
       pushToast(`Restock ${product.name} (+${qtyAdded}) berhasil!`, 'success');
 
       if (settings.telegram_enabled) {

@@ -19,6 +19,7 @@ import {
 } from '../types';
 import { getQrisImage } from '../utils/qrisStorage';
 import { formatRupiah } from '../lib/format';
+import { calculateStockDeduction, formatSoldProductName, getQuickUnitPresets } from '../lib/unitConversion';
 import { usePosStore } from '../store/usePosStore';
 import { StockBadge } from '../components/comic/ComicUI';
 import { ReceiptModal } from '../components/pos/ReceiptModal';
@@ -103,6 +104,7 @@ export function PosPage({ onCartCountChange }: PosPageProps) {
   const cashPaid = Number(cashPaidInput) || 0;
   const changeAmount = Math.max(0, cashPaid - grandTotal);
 
+  const [selectedUnitMultByProduct, setSelectedUnitMultByProduct] = React.useState<Record<string, { label: string; mult: number }>>({});
   const addToCart = (productId: string) => {
     const product = products.find((p) => p.id === productId);
     if (!product) return;
