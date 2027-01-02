@@ -17,6 +17,42 @@ import { formatDateTime, formatRupiah } from '../lib/format';
 import { usePosStore } from '../store/usePosStore';
 import { ComicModal, StockBadge } from '../components/comic/ComicUI';
 
+type UnitOption = {
+  unit_name: string;
+  multiplier: number;
+  sell_price?: number;
+  is_base?: boolean;
+};
+
+function getQuickUnitPresets(baseUnit: string, productName = ''): UnitOption[] {
+  const cleanBase = (baseUnit || 'pcs').trim();
+  const lowerName = productName.toLowerCase();
+  const lowerBase = cleanBase.toLowerCase();
+  const baseOpt: UnitOption = { unit_name: cleanBase, multiplier: 1, sell_price: 0, is_base: true };
+
+  if (lowerBase.includes('liter') || lowerBase === 'l' || lowerName.includes('minyak')) {
+    return [
+      baseOpt,
+      { unit_name: '1/4 L', multiplier: 0.25, sell_price: 0 },
+      { unit_name: '1/2 L', multiplier: 0.5, sell_price: 0 },
+      { unit_name: 'Jerigen 5L', multiplier: 5, sell_price: 0 },
+    ];
+  }
+  if (lowerName.includes('ale') || lowerName.includes('aqua') || lowerName.includes('mie') || lowerBase === 'pcs' || lowerBase === 'botol') {
+    return [
+      baseOpt,
+      { unit_name: 'Renteng/Pak', multiplier: 10, sell_price: 0 },
+      { unit_name: 'Dus (24)', multiplier: 24, sell_price: 0 },
+      { unit_name: 'Dus (48)', multiplier: 48, sell_price: 0 },
+    ];
+  }
+  return [baseOpt];
+}
+
+function calculateRestockAddition(qty: number, multiplier: number): number {
+  return Number(qty || 0) * Math.max(0.0001, Number(multiplier || 1));
+}
+
 const EMPTY_FORM = {
   name: '',
   sku: '',

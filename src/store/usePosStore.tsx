@@ -372,9 +372,6 @@ export function PosProvider({ children }: { children: React.ReactNode }) {
       if (!product) return;
 
       const now = new Date().toISOString();
-      const newStock = product.stock + effectiveQty;
-      const unitMultiplier = Math.max(0.0001, Number((restockInput as any)?.unitMultiplier ?? (typeof input !== 'undefined' ? 1 : 1) ?? 1));
-      const effectiveQty = qtyAdded * unitMultiplier;
       const totalCost = unitCost * qtyAdded;
 
       const log: RestockLog = {
@@ -406,7 +403,6 @@ export function PosProvider({ children }: { children: React.ReactNode }) {
         await supabase.from('restock_logs').insert(log);
       }
 
-      flashMascot(`Mantap! Stok ${product.name} +${effectiveQty} ${product.unit}!`);
       pushToast(`Restock ${product.name} (+${qtyAdded}) berhasil!`, 'success');
 
       if (settings.telegram_enabled) {
