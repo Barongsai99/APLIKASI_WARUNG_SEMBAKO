@@ -168,7 +168,8 @@ export function SettingsPage() {
         {/* Supabase Status */}
         <div className="comic-card p-4 bg-white space-y-2.5">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
+            {activeSettingsTab === 'cloud' && (
+<div className="flex items-center gap-2">
               {isSupabaseConfigured && syncMode === 'cloud' ? (
                 <Cloud className="w-5 h-5 stroke-[2.5] text-emerald-600" />
               ) : (
@@ -178,6 +179,7 @@ export function SettingsPage() {
                 Supabase Cloud DB
               </h3>
             </div>
+)}
             <span
               className={`comic-badge ${
                 syncMode === 'cloud'
@@ -220,12 +222,14 @@ export function SettingsPage() {
         {/* Telegram Status */}
         <div className="comic-card p-4 bg-white space-y-2.5">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
+            {activeSettingsTab === 'telegram' && (
+<div className="flex items-center gap-2">
               <Send className="w-5 h-5 stroke-[2.5] text-sky-600" />
               <h3 className="font-display font-extrabold text-sm uppercase">
                 Telegram Bot
               </h3>
             </div>
+)}
             <span
               className={`comic-badge ${
                 telegramStatus?.configured
@@ -263,7 +267,8 @@ export function SettingsPage() {
         </h3>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
+          {activeSettingsTab === 'profile' && (
+<div>
             <label className="block text-xs font-display font-extrabold uppercase mb-1">
               Nama Warung
             </label>
@@ -274,6 +279,7 @@ export function SettingsPage() {
               className="comic-input text-sm"
             />
           </div>
+)}
           <div>
             <label className="block text-xs font-display font-extrabold uppercase mb-1">
               Nomor WhatsApp
@@ -335,12 +341,14 @@ export function SettingsPage() {
 
       {/* Backup & Demo Data */}
       <div className="comic-card p-4 sm:p-5 bg-white space-y-3">
-        <div className="flex items-center gap-2 border-b-[3px] border-black pb-2">
+        {activeSettingsTab === 'backup' && (
+<div className="flex items-center gap-2 border-b-[3px] border-black pb-2">
           <Database className="w-4 h-4 stroke-[2.5]" />
           <h3 className="font-display font-extrabold text-sm uppercase">
             Backup Ganda (JSON)
           </h3>
         </div>
+)}
         <p className="text-xs text-neutral-600">
           Simpan salinan cadangan produk, transaksi, riwayat restock, dan buku kasbon ke file JSON agar data aman meskipun ganti HP atau internet terputus.
         </p>
@@ -388,7 +396,8 @@ export function SettingsPage() {
           />
         </div>
       </div>
-      <div className="border-4 border-black bg-white p-4 space-y-3 shadow-brutal">
+      {activeSettingsTab === 'qris' && (
+<div className="border-4 border-black bg-white p-4 space-y-3 shadow-brutal">
         <h3 className="font-display font-extrabold text-sm uppercase">Gambar QRIS Warung</h3>
         <div className="border-2 border-black p-2 bg-white flex justify-center">
           <img src={qrisSrc} alt="Preview QRIS" className="max-h-52 object-contain" />
@@ -409,6 +418,7 @@ export function SettingsPage() {
           </button>
         </div>
       </div>
+)}
 
       </div>
   );
