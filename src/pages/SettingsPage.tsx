@@ -17,6 +17,8 @@ import { checkTelegramStatus, sendTelegramNotify } from '../lib/telegram';
 import { usePosStore } from '../store/usePosStore';
 
 export function SettingsPage() {
+  const [activeSettingsTab, setActiveSettingsTab] = useState<SettingsTabId>('cloud');
+
   const [qrisSrc, setQrisSrc] = useState('/qris-warung.png');
   const [qrisMsg, setQrisMsg] = useState('');
 
