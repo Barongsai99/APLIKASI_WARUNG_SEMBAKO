@@ -148,6 +148,18 @@ export function PosPage({ onCartCountChange }: PosPageProps) {
     );
   };
 
+
+  const setCartUnitFactor = (productId: string, mult: number) => {
+    setCart((prev) =>
+      prev.map((it: any) => {
+        if (it.product?.id !== productId) return it;
+        const maxStock = Math.max(0.01, Number(it.product?.stock ?? it.qty ?? 1));
+        const clamped = Math.max(0.01, Math.min(maxStock, Number(mult.toFixed(4))));
+        return { ...it, qty: clamped };
+      })
+    );
+  };
+
   const clearCart = () => {
     setCart([]);
     setDiscountInput('');
@@ -276,11 +288,11 @@ export function PosPage({ onCartCountChange }: PosPageProps) {
                   </button>
                   <input
                     type="number"
-                    min={1}
+                    step="0.01" min={0.01}
                     max={item.product.stock}
                     value={item.qty}
                     onChange={(e) =>
-                      updateQty(item.product.id, parseInt(e.target.value, 10) || 1)
+                      (() => { const v = parseFloat(e.target.value); updateQty(item.product.id, Number.isFinite(v) && v > 0 ? Math.min(item.product.stock, v) : 0.01); })()
                     }
                     className="w-11 h-7 text-center font-mono font-extrabold text-sm border-2 border-black bg-white"
                   />
@@ -296,6 +308,36 @@ export function PosPage({ onCartCountChange }: PosPageProps) {
                 <span className="font-mono font-extrabold text-sm">
                   {formatRupiah(item.product.sell_price * item.qty)}
                 </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5 mt-2">
+                {(() => {
+                  const baseUnit = String(item.product?.unit || '').toLowerCase();
+                  const isVolOrWeight = baseUnit === 'liter' || baseUnit === 'kg';
+                  const isPack = baseUnit === 'dus' || baseUnit === 'renteng';
+                  const opts = isVolOrWeight
+                    ? [
+                        { label: '1/4', mult: 0.25 },
+                        { label: '1/2', mult: 0.5 },
+                        { label: '1', mult: 1 },
+                      ]
+                    : isPack
+                    ? [
+                        { label: '1 ecer', mult: 1 / 24 },
+                        { label: '1/2', mult: 0.5 },
+                        { label: '1', mult: 1 },
+                      ]
+                    : [];
+                  return opts.map((opt) => (
+                    <button
+                      key={opt.label}
+                      type="button"
+                      onClick={() => setCartUnitFactor(item.product.id, opt.mult)}
+                      className="px-2 py-0.5 text-[11px] font-extrabold border-[2px] border-black bg-comic-yellow"
+                    >
+                      {opt.label}
+                    </button>
+                  ));
+                })()}
               </div>
             </div>
           ))
