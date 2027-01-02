@@ -202,6 +202,62 @@ export function SettingsPage() {
 
   const activeMeta = menuItems.find((m) => m.id === activeView);
 
+  const qrisFileInputRef = useRef<HTMLInputElement | null>(null);
+  const [qrisPreview, setQrisPreview] = useState<string>(() => {
+    try {
+      return (
+        localStorage.getItem('ilyasviel_qris_image') ||
+        localStorage.getItem('warung_qris_image') ||
+        '/qris-warung.png'
+      );
+    } catch {
+      return '/qris-warung.png';
+    }
+  });
+  const [qrisStatusMsg, setQrisStatusMsg] = useState<string>('');
+
+  const handleUploadQrisFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      setQrisStatusMsg('Pilih file gambar (PNG/JPG/WEBP).');
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      setQrisStatusMsg('Ukuran gambar maksimal 2 MB.');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = typeof reader.result === 'string' ? reader.result : '';
+      if (!result) return;
+      try {
+        localStorage.setItem('ilyasviel_qris_image', result);
+        localStorage.setItem('warung_qris_image', result);
+      } catch {
+        // abaikan jika kuota storage penuh
+      }
+      setQrisPreview(result);
+      setQrisStatusMsg('Gambar QRIS berhasil disimpan (aktif tanpa rebuild APK).');
+    };
+    reader.onerror = () => {
+      setQrisStatusMsg('Gagal membaca file gambar QRIS.');
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
+  };
+
+  const handleResetQrisFile = () => {
+    try {
+      localStorage.removeItem('ilyasviel_qris_image');
+      localStorage.removeItem('warung_qris_image');
+    } catch {
+      // abaikan
+    }
+    setQrisPreview('/qris-warung.png');
+    setQrisStatusMsg('QRIS dikembalikan ke bawaan.');
+  };
+
   return (
     <div className="space-y-4 pb-20 lg:pb-6 max-w-4xl">
       <div className="flex items-center justify-between gap-2">
@@ -428,9 +484,46 @@ export function SettingsPage() {
           <h3 className="font-display font-extrabold text-sm uppercase border-b-[3px] border-black pb-2">
             Gambar QRIS Warung
           </h3>
-          <p className="text-xs text-neutral-600">
-            Gunakan menu upload QRIS di halaman pembayaran atau hubungkan handler QRIS warung.
-          </p>
+          
+          <div className="flex flex-col items-center gap-3 p-3 border-[2px] border-black bg-neutral-50">
+            <img
+              src={qrisPreview}
+              alt="Preview QRIS Warung"
+              onError={(e) => {
+                (e.currentTarget as HTMLImageElement).style.display = 'none';
+              }}
+              className="max-h-56 w-auto object-contain border-[2px] border-black bg-white p-1"
+            />
+            <input
+              ref={qrisFileInputRef}
+              type="file"
+              accept="image/*"
+              onChange={handleUploadQrisFile}
+              className="hidden"
+            />
+            <div className="flex flex-wrap items-center justify-center gap-2 w-full">
+              <button
+                type="button"
+                onClick={() => qrisFileInputRef.current?.click()}
+                className="comic-btn bg-comic-yellow px-4 py-2 text-xs font-extrabold"
+              >
+                Upload Gambar QRIS
+              </button>
+              <button
+                type="button"
+                onClick={handleResetQrisFile}
+                className="comic-btn bg-white px-3 py-2 text-xs font-extrabold"
+              >
+                Reset Default
+              </button>
+            </div>
+            {qrisStatusMsg && (
+              <p className="text-xs font-bold text-emerald-700 text-center">
+                {qrisStatusMsg}
+              </p>
+            )}
+          </div>
+
         </div>
       )}
     </div>
