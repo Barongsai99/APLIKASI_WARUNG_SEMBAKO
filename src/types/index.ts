@@ -4,6 +4,7 @@ export const PRODUCT_CATEGORIES = [
   'Mie & Instan',
   'Gas & Galon',
   'Sabun/Kebersihan',
+  'Alat & Listrik',
   'Lainnya',
 ] as const;
 
@@ -16,10 +17,16 @@ export const PRODUCT_UNITS = [
   'renteng',
   'dus',
   'tabung',
+  'meter',
+  'roll',
+  'set',
+  'pak',
+  'botol',
 ] as const;
 
 export type ProductUnit = (typeof PRODUCT_UNITS)[number];
 
+export type PriceMode = 'eceran' | 'grosir';
 export type PaymentMethod = 'cash' | 'qris' | 'kasbon';
 export type DiscountType = 'nominal' | 'percent';
 export type TransactionStatus = 'completed' | 'void';
@@ -44,6 +51,8 @@ export interface Product {
   sell_price: number;
   stock: number;
   min_stock: number;
+  custom_unit_name?: string;
+  custom_unit_factor?: number;
   created_at: string;
   updated_at: string;
 }
@@ -51,6 +60,11 @@ export interface Product {
 export interface CartItem {
   product: Product;
   qty: number;
+  price_mode?: PriceMode;
+  unit_label?: string;
+  unit_multiplier?: number;
+  unit_price?: number;
+  manual_price_override?: boolean;
 }
 
 export interface TransactionItem {

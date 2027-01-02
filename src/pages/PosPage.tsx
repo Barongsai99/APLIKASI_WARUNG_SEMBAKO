@@ -5,6 +5,7 @@ import {
   Minus,
   Plus,
   QrCode,
+  RotateCcw,
   Search,
   ShoppingCart,
   Trash2,
@@ -15,11 +16,12 @@ import {
   type CartItem,
   type DiscountType,
   type PaymentMethod,
+  type PriceMode,
   type Transaction,
 } from '../types';
 import { getQrisImage } from '../utils/qrisStorage';
 import { formatRupiah } from '../lib/format';
-import { calculateStockDeduction, formatSoldProductName, getQuickUnitPresets } from '../lib/unitConversion';
+import { calculateStockDeduction, getQuickUnitPresets } from '../lib/unitConversion';
 import { usePosStore } from '../store/usePosStore';
 import { StockBadge } from '../components/comic/ComicUI';
 import { ReceiptModal } from '../components/pos/ReceiptModal';
@@ -32,11 +34,20 @@ const CATEGORY_COLORS: Record<string, string> = {
   'Mie & Instan': 'bg-comic-orange',
   'Gas & Galon': 'bg-comic-green',
   'Sabun/Kebersihan': 'bg-comic-purple',
+  'Alat & Listrik': 'bg-amber-200',
   Lainnya: 'bg-white',
 };
 
 interface PosPageProps {
   onCartCountChange?: (count: number) => void;
+}
+
+function getEffectiveUnitPrice(item: CartItem): number {
+  if (typeof item.unit_price === 'number' && Number.isFinite(item.unit_price) && item.unit_price >= 0) {
+    return item.unit_price;
+  }
+  const mult = item.unit_multiplier ?? 1;
+  return Math.round(item.product.sell_price * mult);
 }
 
 export function PosPage({ onCartCountChange }: PosPageProps) {
@@ -86,7 +97,7 @@ export function PosPage({ onCartCountChange }: PosPageProps) {
   }, [totalItemsInCart, onCartCountChange]);
 
   const subtotal = useMemo(
-    () => cart.reduce((sum, item) => sum + item.product.sell_price * item.qty, 0),
+    () => cart.reduce((sum, item) => sum + getEffectiveUnitPrice(item) * item.qty, 0),
     [cart]
   );
 
@@ -104,7 +115,6 @@ export function PosPage({ onCartCountChange }: PosPageProps) {
   const cashPaid = Number(cashPaidInput) || 0;
   const changeAmount = Math.max(0, cashPaid - grandTotal);
 
-  const [selectedUnitMultByProduct, setSelectedUnitMultByProduct] = React.useState<Record<string, { label: string; mult: number }>>({});
   const addToCart = (productId: string) => {
     const product = products.find((p) => p.id === productId);
     if (!product) return;
@@ -116,7 +126,9 @@ export function PosPage({ onCartCountChange }: PosPageProps) {
     setCart((prev) => {
       const existing = prev.find((it) => it.product.id === product.id);
       if (existing) {
-        if (existing.qty >= product.stock) {
+        const nextMult = existing.unit_multiplier ?? 1;
+        const nextDeduct = calculateStockDeduction(existing.qty + 1, nextMult);
+        if (nextDeduct > product.stock) {
           pushToast(`Maksimal stok ${product.name}: ${product.stock} ${product.unit}`, 'warning');
           return prev;
         }
@@ -126,7 +138,18 @@ export function PosPage({ onCartCountChange }: PosPageProps) {
             : it
         );
       }
-      return [...prev, { product, qty: 1 }];
+      return [
+        ...prev,
+        {
+          product,
+          qty: 1,
+          price_mode: 'eceran',
+          unit_label: product.unit,
+          unit_multiplier: 1,
+          unit_price: product.sell_price,
+          manual_price_override: false,
+        },
+      ];
     });
   };
 
@@ -137,25 +160,83 @@ export function PosPage({ onCartCountChange }: PosPageProps) {
     }
     const product = products.find((p) => p.id === productId);
     const maxStock = product ? product.stock : 9999;
-    const clamped = Math.min(nextQty, maxStock);
-    if (nextQty > maxStock) {
-      pushToast(`Stok tersisa ${maxStock} ${product?.unit || ''}.`, 'warning');
-    }
+    setCart((prev) =>
+      prev.map((it) => {
+        if (it.product.id !== productId) return it;
+        const mult = it.unit_multiplier ?? 1;
+        const maxQtyInUnit = Math.max(0.01, maxStock / Math.max(0.0001, mult));
+        const clamped = Math.min(nextQty, maxQtyInUnit);
+        if (nextQty > maxQtyInUnit) {
+          pushToast(`Stok tersisa ${maxStock} ${product?.unit || ''}.`, 'warning');
+        }
+        return { ...it, qty: clamped };
+      })
+    );
+  };
+
+  const setCartPriceMode = (productId: string, mode: PriceMode) => {
+    setCart((prev) =>
+      prev.map((it) => {
+        if (it.product.id !== productId) return it;
+        const mult = it.unit_multiplier ?? 1;
+        const defaultPrice =
+          mode === 'grosir'
+            ? Math.round(it.product.sell_price * mult * 0.92)
+            : Math.round(it.product.sell_price * mult);
+        return {
+          ...it,
+          price_mode: mode,
+          unit_price: it.manual_price_override ? it.unit_price : defaultPrice,
+        };
+      })
+    );
+  };
+
+  const setCartPresetUnit = (productId: string, label: string, mult: number) => {
+    setCart((prev) =>
+      prev.map((it) => {
+        if (it.product.id !== productId) return it;
+        const mode = it.price_mode ?? 'eceran';
+        const defaultPrice =
+          mode === 'grosir'
+            ? Math.round(it.product.sell_price * mult * 0.92)
+            : Math.round(it.product.sell_price * mult);
+        return {
+          ...it,
+          unit_label: label,
+          unit_multiplier: mult,
+          unit_price: it.manual_price_override ? it.unit_price : defaultPrice,
+        };
+      })
+    );
+  };
+
+  const setCartManualPrice = (productId: string, price: number) => {
+    const clean = Math.max(0, Math.round(Number.isFinite(price) ? price : 0));
     setCart((prev) =>
       prev.map((it) =>
-        it.product.id === productId ? { ...it, qty: clamped } : it
+        it.product.id === productId
+          ? { ...it, unit_price: clean, manual_price_override: true }
+          : it
       )
     );
   };
 
-
-  const setCartUnitFactor = (productId: string, mult: number) => {
+  const resetCartPrice = (productId: string) => {
     setCart((prev) =>
-      prev.map((it: any) => {
-        if (it.product?.id !== productId) return it;
-        const maxStock = Math.max(0.01, Number(it.product?.stock ?? it.qty ?? 1));
-        const clamped = Math.max(0.01, Math.min(maxStock, Number(mult.toFixed(4))));
-        return { ...it, qty: clamped };
+      prev.map((it) => {
+        if (it.product.id !== productId) return it;
+        const mult = it.unit_multiplier ?? 1;
+        const mode = it.price_mode ?? 'eceran';
+        const defaultPrice =
+          mode === 'grosir'
+            ? Math.round(it.product.sell_price * mult * 0.92)
+            : Math.round(it.product.sell_price * mult);
+        return {
+          ...it,
+          unit_price: defaultPrice,
+          manual_price_override: false,
+        };
       })
     );
   };
@@ -170,8 +251,23 @@ export function PosPage({ onCartCountChange }: PosPageProps) {
   const executeCheckout = async () => {
     setSubmitting(true);
     try {
+      const preparedItems: CartItem[] = cart.map((it) => {
+        const mult = it.unit_multiplier ?? 1;
+        const unitPrice = getEffectiveUnitPrice(it);
+        const label = it.unit_label || it.product.unit;
+        return {
+          ...it,
+          product: {
+            ...it.product,
+            unit: mult === 1 ? it.product.unit : `${it.product.unit} · ${label}`,
+            sell_price: unitPrice,
+          },
+          qty: calculateStockDeduction(it.qty, mult),
+        };
+      });
+
       const tx = await completeTransaction({
-        items: cart,
+        items: preparedItems,
         discountType,
         discountValue,
         paymentMethod,
@@ -211,11 +307,11 @@ export function PosPage({ onCartCountChange }: PosPageProps) {
   const cartPanelContent = (
     <div className="flex flex-col h-full">
       {/* Header */}
-      <div className="flex items-center justify-between px-4 py-3 bg-comic-yellow border-b-4 border-black">
+      <div className="flex items-center justify-between px-4 py-3 bg-comic-yellow border-b-[3px] border-black">
         <div className="flex items-center gap-2">
           <ShoppingCart className="w-5 h-5 stroke-[2.5]" />
           <h2 className="font-display font-extrabold text-base uppercase">
-            Keranjang ({totalItemsInCart})
+            Keranjang ({cart.length})
           </h2>
         </div>
         <div className="flex items-center gap-1.5">
@@ -243,7 +339,7 @@ export function PosPage({ onCartCountChange }: PosPageProps) {
       {/* Cart Items */}
       <div className="flex-1 overflow-y-auto p-3 space-y-2.5 bg-[#FFFDF5]">
         {cart.length === 0 ? (
-          <div className="h-full min-h-[160px] flex flex-col items-center justify-center text-center p-4 border-[3px] border-dashed border-black/30">
+          <div className="h-full min-h-[160px] flex flex-col items-center justify-center text-center p-4 border-2 border-dashed border-black/30 rounded-xl">
             <ShoppingCart className="w-10 h-10 text-black/30 mb-2 stroke-[2]" />
             <p className="font-display font-bold text-sm text-black/60">
               Belum ada barang di keranjang
@@ -253,105 +349,160 @@ export function PosPage({ onCartCountChange }: PosPageProps) {
             </p>
           </div>
         ) : (
-          cart.map((item) => (
-            <div
-              key={item.product.id}
-              className="bg-white border-[3px] border-black shadow-brutal-sm p-2.5"
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <p className="font-display font-bold text-sm leading-tight truncate">
-                    {item.product.name}
-                  </p>
-                  <p className="font-mono text-[11px] font-semibold text-neutral-600 mt-0.5">
-                    {formatRupiah(item.product.sell_price)} / {item.product.unit}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => updateQty(item.product.id, 0)}
-                  className="text-comic-red hover:bg-comic-red hover:text-white p-1 border-2 border-transparent hover:border-black transition-all"
-                  aria-label="Hapus item"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
-              </div>
-              <div className="flex items-center justify-between mt-2">
-                <div className="flex items-center gap-1">
+          cart.map((item) => {
+            const mode = item.price_mode ?? 'eceran';
+            const mult = item.unit_multiplier ?? 1;
+            const unitPrice = getEffectiveUnitPrice(item);
+            const presets = getQuickUnitPresets(
+              item.product.unit,
+              item.product.name,
+              item.product.category,
+              item.product.custom_unit_name,
+              item.product.custom_unit_factor
+            );
+            const deductedStock = calculateStockDeduction(item.qty, mult);
+
+            return (
+              <div
+                key={item.product.id}
+                className="bg-white border-2 border-black rounded-xl shadow-[2px_2px_0px_#000] p-2.5 space-y-2"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="font-display font-bold text-sm leading-tight truncate">
+                      {item.product.name}
+                    </p>
+                    <p className="font-mono text-[11px] font-semibold text-neutral-600 mt-0.5">
+                      {formatRupiah(unitPrice)} / {item.unit_label || item.product.unit} · Potong {deductedStock} {item.product.unit}
+                    </p>
+                  </div>
                   <button
                     type="button"
-                    onClick={() => updateQty(item.product.id, item.qty - 1)}
-                    className="w-7 h-7 bg-comic-yellow border-2 border-black flex items-center justify-center font-bold active:translate-x-[1px] active:translate-y-[1px]"
-                    aria-label="Kurangi jumlah"
+                    onClick={() => updateQty(item.product.id, 0)}
+                    className="text-comic-red hover:bg-comic-red hover:text-white p-1 border border-transparent hover:border-black rounded-lg transition-all"
+                    aria-label="Hapus item"
                   >
-                    <Minus className="w-3.5 h-3.5 stroke-[3]" />
+                    <Trash2 className="w-3.5 h-3.5" />
                   </button>
+                </div>
+
+                {/* Toggle Mode Eksklusif ECERAN vs GROSIR */}
+                <div className="inline-flex border-2 border-black rounded-lg overflow-hidden">
+                  <button
+                    type="button"
+                    onClick={() => setCartPriceMode(item.product.id, 'eceran')}
+                    className={`px-2 py-0.5 text-[10px] font-display font-extrabold uppercase ${
+                      mode === 'eceran' ? 'bg-comic-yellow text-black' : 'bg-white text-neutral-600'
+                    }`}
+                  >
+                    ECERAN
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCartPriceMode(item.product.id, 'grosir')}
+                    className={`px-2 py-0.5 text-[10px] font-display font-extrabold uppercase border-l-2 border-black ${
+                      mode === 'grosir' ? 'bg-comic-blue text-black' : 'bg-white text-neutral-600'
+                    }`}
+                  >
+                    GROSIR
+                  </button>
+                </div>
+
+                {/* Preset Satuan */}
+                <div className="flex flex-wrap gap-1">
+                  {presets.map((preset) => {
+                    const active = Math.abs(mult - preset.multiplier) < 0.0001;
+                    return (
+                      <button
+                        key={preset.unit_name}
+                        type="button"
+                        onClick={() =>
+                          setCartPresetUnit(item.product.id, preset.unit_name, preset.multiplier)
+                        }
+                        className={`px-2 py-0.5 text-[10px] font-extrabold border-2 border-black rounded-lg ${
+                          active ? 'bg-comic-yellow' : 'bg-comic-bg hover:bg-white'
+                        }`}
+                      >
+                        {preset.unit_name}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Harga Manual + Reset */}
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[10px] font-mono font-bold text-neutral-600 shrink-0">
+                    Harga Rp
+                  </span>
                   <input
                     type="number"
-                    step="0.01" min={0.01}
-                    max={item.product.stock}
-                    value={item.qty}
-                    onChange={(e) =>
-                      (() => { const v = parseFloat(e.target.value); updateQty(item.product.id, Number.isFinite(v) && v > 0 ? Math.min(item.product.stock, v) : 0.01); })()
-                    }
-                    className="w-11 h-7 text-center font-mono font-extrabold text-sm border-2 border-black bg-white"
+                    min={0}
+                    value={unitPrice}
+                    onChange={(e) => setCartManualPrice(item.product.id, Number(e.target.value))}
+                    className="w-full h-7 px-2 font-mono font-bold text-xs border-2 border-black rounded-lg bg-[#FFFDF5]"
                   />
-                  <button
-                    type="button"
-                    onClick={() => updateQty(item.product.id, item.qty + 1)}
-                    className="w-7 h-7 bg-comic-green border-2 border-black flex items-center justify-center font-bold active:translate-x-[1px] active:translate-y-[1px]"
-                    aria-label="Tambah jumlah"
-                  >
-                    <Plus className="w-3.5 h-3.5 stroke-[3]" />
-                  </button>
-                </div>
-                <span className="font-mono font-extrabold text-sm">
-                  {formatRupiah(item.product.sell_price * item.qty)}
-                </span>
-              </div>
-              <div className="flex flex-wrap items-center gap-1.5 mt-2">
-                {(() => {
-                  const baseUnit = String(item.product?.unit || '').toLowerCase();
-                  const isVolOrWeight = baseUnit === 'liter' || baseUnit === 'kg';
-                  const isPack = baseUnit === 'dus' || baseUnit === 'renteng';
-                  const opts = isVolOrWeight
-                    ? [
-                        { label: '1/4', mult: 0.25 },
-                        { label: '1/2', mult: 0.5 },
-                        { label: '1', mult: 1 },
-                      ]
-                    : isPack
-                    ? [
-                        { label: '1 ecer', mult: 1 / 24 },
-                        { label: '1/2', mult: 0.5 },
-                        { label: '1', mult: 1 },
-                      ]
-                    : [];
-                  return opts.map((opt) => (
+                  {item.manual_price_override && (
                     <button
-                      key={opt.label}
                       type="button"
-                      onClick={() => setCartUnitFactor(item.product.id, opt.mult)}
-                      className="px-2 py-0.5 text-[11px] font-extrabold border-[2px] border-black bg-comic-yellow"
+                      onClick={() => resetCartPrice(item.product.id)}
+                      className="h-7 px-2 border-2 border-black rounded-lg bg-white hover:bg-comic-yellow text-[10px] font-bold flex items-center gap-1 shrink-0"
+                      title="Reset ke harga mode/preset"
                     >
-                      {opt.label}
+                      <RotateCcw className="w-3 h-3" />
+                      Reset
                     </button>
-                  ));
-                })()}
+                  )}
+                </div>
+
+                {/* Qty & Subtotal */}
+                <div className="flex items-center justify-between pt-0.5">
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => updateQty(item.product.id, item.qty - 1)}
+                      className="w-7 h-7 bg-comic-yellow border-2 border-black rounded-lg flex items-center justify-center font-bold active:translate-x-[1px] active:translate-y-[1px]"
+                      aria-label="Kurangi jumlah"
+                    >
+                      <Minus className="w-3.5 h-3.5 stroke-[3]" />
+                    </button>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min={0.01}
+                      value={item.qty}
+                      onChange={(e) => {
+                        const v = parseFloat(e.target.value);
+                        updateQty(item.product.id, Number.isFinite(v) && v > 0 ? v : 0.01);
+                      }}
+                      className="w-14 h-7 text-center font-mono font-extrabold text-sm border-2 border-black rounded-lg bg-white"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => updateQty(item.product.id, item.qty + 1)}
+                      className="w-7 h-7 bg-comic-green border-2 border-black rounded-lg flex items-center justify-center font-bold active:translate-x-[1px] active:translate-y-[1px]"
+                      aria-label="Tambah jumlah"
+                    >
+                      <Plus className="w-3.5 h-3.5 stroke-[3]" />
+                    </button>
+                  </div>
+                  <span className="font-mono font-extrabold text-sm">
+                    {formatRupiah(unitPrice * item.qty)}
+                  </span>
+                </div>
               </div>
-            </div>
-          ))
+            );
+          })
         )}
       </div>
 
       {/* Discount & Payment Section */}
-      <div className="p-3 bg-white border-t-4 border-black space-y-3">
+      <div className="p-3 bg-white border-t-[3px] border-black space-y-3">
         {/* Diskon */}
         <div className="flex items-center gap-2">
           <span className="text-xs font-display font-extrabold uppercase shrink-0">
             Diskon
           </span>
-          <div className="flex border-[3px] border-black overflow-hidden">
+          <div className="flex border-2 border-black rounded-lg overflow-hidden">
             <button
               type="button"
               onClick={() => setDiscountType('nominal')}
@@ -366,7 +517,7 @@ export function PosPage({ onCartCountChange }: PosPageProps) {
             <button
               type="button"
               onClick={() => setDiscountType('percent')}
-              className={`px-2 py-1 text-xs font-display font-bold border-l-[3px] border-black ${
+              className={`px-2 py-1 text-xs font-display font-bold border-l-2 border-black ${
                 discountType === 'percent'
                   ? 'bg-comic-yellow'
                   : 'bg-white text-neutral-600'
@@ -386,7 +537,7 @@ export function PosPage({ onCartCountChange }: PosPageProps) {
         </div>
 
         {/* Summary */}
-        <div className="bg-comic-bg border-[3px] border-black p-2.5 space-y-1">
+        <div className="bg-comic-bg border-2 border-black rounded-xl p-2.5 space-y-1">
           <div className="flex justify-between text-xs font-semibold">
             <span>Subtotal</span>
             <span className="font-mono">{formatRupiah(subtotal)}</span>
@@ -426,9 +577,9 @@ export function PosPage({ onCartCountChange }: PosPageProps) {
                 key={m.id}
                 type="button"
                 onClick={() => setPaymentMethod(m.id as PaymentMethod)}
-                className={`py-2 px-1 border-[3px] border-black font-display font-extrabold text-xs flex flex-col items-center gap-0.5 transition-all ${
+                className={`py-2 px-1 border-2 border-black rounded-lg font-display font-extrabold text-xs flex flex-col items-center gap-0.5 transition-all ${
                   selected
-                    ? `${m.active} shadow-brutal-sm -translate-y-[1px]`
+                    ? `${m.active} shadow-[2px_2px_0px_#000] -translate-y-[0.5px]`
                     : 'bg-white hover:bg-neutral-100'
                 }`}
               >
@@ -473,7 +624,7 @@ export function PosPage({ onCartCountChange }: PosPageProps) {
             </div>
             {cashPaid > 0 && (
               <div
-                className={`flex justify-between text-xs font-extrabold px-2 py-1.5 border-2 border-black ${
+                className={`flex justify-between text-xs font-extrabold px-2.5 py-1.5 border-2 border-black rounded-lg ${
                   cashPaid >= grandTotal
                     ? 'bg-comic-green/35 text-black'
                     : 'bg-comic-red/25 text-red-900'
@@ -559,9 +710,9 @@ export function PosPage({ onCartCountChange }: PosPageProps) {
                 key={cat}
                 type="button"
                 onClick={() => setActiveCategory(cat)}
-                className={`px-2.5 py-1 text-xs font-display font-extrabold border-[2.5px] border-black transition-all ${
+                className={`px-2.5 py-1 text-xs font-display font-extrabold border-2 border-black rounded-lg transition-all ${
                   activeCategory === cat
-                    ? 'bg-comic-blue shadow-brutal-sm -translate-y-[1px]'
+                    ? 'bg-comic-blue shadow-[2px_2px_0px_#000] -translate-y-[0.5px]'
                     : 'bg-comic-bg hover:bg-comic-yellow'
                 }`}
               >
@@ -598,11 +749,11 @@ export function PosPage({ onCartCountChange }: PosPageProps) {
                   className={`text-left comic-card p-3 flex flex-col justify-between gap-2 transition-all duration-75 relative ${
                     isOut
                       ? 'opacity-60 cursor-not-allowed bg-neutral-100'
-                      : 'hover:-translate-x-[1px] hover:-translate-y-[1px] hover:shadow-brutal-lg active:translate-x-[3px] active:translate-y-[3px] active:shadow-none bg-white'
-                  } ${inCart ? 'ring-0 border-black bg-[#FFFBE6]' : ''}`}
+                      : 'hover:-translate-x-[0.5px] hover:-translate-y-[0.5px] hover:shadow-[3px_3px_0px_#000] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none bg-white'
+                  } ${inCart ? 'border-black bg-[#FFFBE6]' : ''}`}
                 >
                   {inCart && (
-                    <span className="absolute -top-2.5 -right-2.5 w-7 h-7 bg-comic-red text-white font-mono font-extrabold text-xs border-[3px] border-black shadow-brutal-sm flex items-center justify-center">
+                    <span className="absolute -top-2 -right-2 min-w-6 h-6 px-1 bg-comic-red text-white font-mono font-extrabold text-xs border-2 border-black rounded-lg shadow-[1px_1px_0px_#000] flex items-center justify-center">
                       {inCart.qty}
                     </span>
                   )}
@@ -610,7 +761,7 @@ export function PosPage({ onCartCountChange }: PosPageProps) {
                   <div>
                     <div className="flex items-center justify-between gap-1 mb-1.5">
                       <span
-                        className={`text-[10px] font-display font-extrabold uppercase px-1.5 py-0.5 border-2 border-black ${catColor}`}
+                        className={`text-[10px] font-display font-extrabold uppercase px-1.5 py-0.5 border-2 border-black rounded-md ${catColor}`}
                       >
                         {product.category.split('/')[0]}
                       </span>
@@ -638,7 +789,7 @@ export function PosPage({ onCartCountChange }: PosPageProps) {
                         per {product.unit}
                       </p>
                     </div>
-                    <span className="font-mono text-xs font-bold bg-comic-bg border-2 border-black px-1.5 py-0.5">
+                    <span className="font-mono text-xs font-bold bg-comic-bg border-2 border-black rounded-md px-1.5 py-0.5">
                       Stok {product.stock}
                     </span>
                   </div>
@@ -663,7 +814,7 @@ export function PosPage({ onCartCountChange }: PosPageProps) {
         >
           <span className="flex items-center gap-2">
             <ShoppingCart className="w-5 h-5 stroke-[2.5]" />
-            <span>Keranjang ({totalItemsInCart} item)</span>
+            <span>Keranjang ({cart.length} item)</span>
           </span>
           <span className="font-mono font-extrabold">
             {formatRupiah(grandTotal)}
@@ -678,7 +829,7 @@ export function PosPage({ onCartCountChange }: PosPageProps) {
           onClick={() => setMobileDrawerOpen(false)}
         >
           <div
-            className="w-full h-[88vh] bg-white border-t-4 border-black flex flex-col overflow-hidden"
+            className="w-full h-[88vh] bg-white border-t-[3px] border-black rounded-t-xl flex flex-col overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
             {cartPanelContent}
@@ -694,14 +845,14 @@ export function PosPage({ onCartCountChange }: PosPageProps) {
 
       {qrisModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-          <div className="w-full max-w-sm bg-white border-4 border-black shadow-brutal p-4 space-y-3">
+          <div className="w-full max-w-sm bg-white border-[3px] border-black rounded-xl shadow-[4px_4px_0px_#000] p-4 space-y-3">
             <div className="flex items-center justify-between border-b-2 border-black pb-2">
               <h3 className="font-display font-extrabold text-base uppercase">Konfirmasi QRIS</h3>
               <button
                 type="button"
                 disabled={submitting}
                 onClick={() => setQrisModalOpen(false)}
-                className="px-2 py-0.5 border-2 border-black font-bold text-xs bg-gray-100"
+                className="px-2 py-0.5 border-2 border-black rounded-lg font-bold text-xs bg-gray-100"
               >
                 Tutup
               </button>
@@ -712,7 +863,7 @@ export function PosPage({ onCartCountChange }: PosPageProps) {
               <p className="font-display font-extrabold text-2xl">{formatRupiah(grandTotal)}</p>
             </div>
 
-            <div className="bg-white border-2 border-black p-2 flex items-center justify-center">
+            <div className="bg-white border-2 border-black rounded-lg p-2 flex items-center justify-center">
               <img
                 src={qrisPreview}
                 alt="QRIS Warung"
@@ -732,7 +883,7 @@ export function PosPage({ onCartCountChange }: PosPageProps) {
                 type="button"
                 disabled={submitting}
                 onClick={() => setQrisModalOpen(false)}
-                className="py-2.5 border-2 border-black font-bold text-xs uppercase bg-gray-100"
+                className="py-2.5 border-2 border-black rounded-lg font-bold text-xs uppercase bg-gray-100"
               >
                 Batal / Ganti
               </button>
@@ -740,7 +891,7 @@ export function PosPage({ onCartCountChange }: PosPageProps) {
                 type="button"
                 disabled={submitting}
                 onClick={executeCheckout}
-                className="py-2.5 border-2 border-black font-extrabold text-xs uppercase bg-comic-blue text-black disabled:opacity-50"
+                className="py-2.5 border-2 border-black rounded-lg font-extrabold text-xs uppercase bg-comic-blue text-black disabled:opacity-50"
               >
                 {submitting ? 'Menyimpan...' : 'Sudah Dibayar'}
               </button>
