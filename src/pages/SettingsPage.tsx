@@ -42,6 +42,8 @@ export function SettingsPage() {
     restockLogs,
     debts,
     syncMode,
+    syncPaused,
+    setSyncPaused,
     syncError,
     refreshFromCloud,
     updateSettings,
@@ -185,14 +187,15 @@ export function SettingsPage() {
               }`}
             >
               {syncMode === 'cloud'
-                ? 'TERHUBUNG'
+                ? (syncPaused ? 'DIJEDA' : 'TERHUBUNG')
                 : syncMode === 'syncing'
                 ? 'SYNC...'
                 : syncMode === 'error'
                 ? 'ERROR'
                 : 'MODE LOKAL'}
             </span>
-          </div>
+          
+              <button type="button" onClick={() => setSyncPaused?.(!syncPaused)} className="px-3 py-1.5 rounded border text-xs font-bold">{syncPaused ? 'Aktifkan Sync' : 'Matikan Sync'}</button></div>
           <p className="text-xs text-neutral-600 leading-snug">
             {isSupabaseConfigured
               ? 'Environment VITE_SUPABASE_URL terdeteksi. Data tersinkron ke cloud & tetap di-cache di browser.'

@@ -23,9 +23,10 @@ import { generateId, generateInvoiceNo } from '../lib/format';
 import { createSeedProducts, DEFAULT_SETTINGS } from '../lib/seedData';
 import { localCache } from '../lib/storage';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
+import { canSyncToCloud, isSyncPaused, setSyncPaused as persistSyncPaused } from '../lib/syncControl';
 import { sendTelegramNotify } from '../lib/telegram';
 
-export type SyncMode = 'cloud' | 'local' | 'syncing' | 'error';
+export type SyncMode = 'cloud' | 'local' | 'syncing' | 'error' | 'paused';
 
 export interface ToastMessage {
   id: string;
@@ -87,10 +88,17 @@ export function PosProvider({ children }: { children: React.ReactNode }) {
   const [restockLogs, setRestockLogs] = useState<RestockLog[]>([]);
   const [debts, setDebts] = useState<DebtRecord[]>([]);
   const [settings, setSettings] = useState<StoreSettings>(DEFAULT_SETTINGS);
+  const [syncPaused, setSyncPausedState] = useState<boolean>(() => isSyncPaused());
   const [syncMode, setSyncMode] = useState<SyncMode>(
-    isSupabaseConfigured ? 'syncing' : 'local'
+    !isSupabaseConfigured ? 'local' : isSyncPaused() ? 'paused' : 'syncing'
   );
   const [syncError, setSyncError] = useState<string | null>(null);
+  const setSyncPaused = useCallback((paused: boolean) => {
+    persistSyncPaused(paused);
+    setSyncPausedState(paused);
+    setSyncMode(!isSupabaseConfigured ? 'local' : paused ? 'paused' : 'syncing');
+  }, []);
+
   const [loading, setLoading] = useState<boolean>(true);
   const [mascotFlash, setMascotFlash] = useState<{ text: string; until: number } | null>(null);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
@@ -168,6 +176,11 @@ export function PosProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
+    if (!canSyncToCloud()) {
+      setSyncMode('paused');
+      setSyncError(null);
+      return;
+    }
     setSyncMode('syncing');
     setSyncError(null);
 
@@ -288,7 +301,7 @@ export function PosProvider({ children }: { children: React.ReactNode }) {
       setProducts((prev) =>
         [...prev, newProduct].sort((a, b) => a.name.localeCompare(b.name))
       );
-      if (supabase) {
+      if (supabase && canSyncToCloud()) {
         const { error } = await supabase.from('products').insert(newProduct);
         if (error) {
           pushToast(`Tersimpan lokal (cloud error: ${error.message})`, 'warning');
@@ -311,7 +324,7 @@ export function PosProvider({ children }: { children: React.ReactNode }) {
           .map((p) => (p.id === id ? { ...p, ...input, updated_at: now } : p))
           .sort((a, b) => a.name.localeCompare(b.name))
       );
-      if (supabase) {
+      if (supabase && canSyncToCloud()) {
         const { error } = await supabase
           .from('products')
           .update({ ...input, updated_at: now })
@@ -328,7 +341,7 @@ export function PosProvider({ children }: { children: React.ReactNode }) {
   const deleteProduct = useCallback(
     async (id: string) => {
       setProducts((prev) => prev.filter((p) => p.id !== id));
-      if (supabase) {
+      if (supabase && canSyncToCloud()) {
         const { error } = await supabase.from('products').delete().eq('id', id);
         if (error) {
           pushToast(`Dihapus lokal (cloud error: ${error.message})`, 'warning');
@@ -379,7 +392,7 @@ export function PosProvider({ children }: { children: React.ReactNode }) {
       );
       setRestockLogs((prev) => [log, ...prev]);
 
-      if (supabase) {
+      if (supabase && canSyncToCloud()) {
         await supabase
           .from('products')
           .update({ stock: newStock, cost_price: unitCost, updated_at: now })
@@ -536,7 +549,7 @@ export function PosProvider({ children }: { children: React.ReactNode }) {
       }
 
       // Sync to Supabase (best-effort)
-      if (supabase) {
+      if (supabase && canSyncToCloud()) {
         try {
           const { items: _omit, ...txHeader } = tx;
           await supabase.from('transactions').insert(txHeader);
@@ -625,7 +638,7 @@ export function PosProvider({ children }: { children: React.ReactNode }) {
         setDebts((prev) => prev.filter((d) => d.transaction_id !== txId));
       }
 
-      if (supabase) {
+      if (supabase && canSyncToCloud()) {
         await supabase
           .from('transactions')
           .update({ status: 'void' })
@@ -693,7 +706,7 @@ export function PosProvider({ children }: { children: React.ReactNode }) {
         )
       );
 
-      if (supabase) {
+      if (supabase && canSyncToCloud()) {
         await supabase
           .from('debts')
           .update({
@@ -731,7 +744,7 @@ export function PosProvider({ children }: { children: React.ReactNode }) {
         updated_at: now,
       };
       setSettings(next);
-      if (supabase) {
+      if (supabase && canSyncToCloud()) {
         const { error } = await supabase.from('settings').upsert(next);
         if (error) {
           pushToast(`Disimpan lokal (cloud error: ${error.message})`, 'warning');
@@ -758,7 +771,7 @@ export function PosProvider({ children }: { children: React.ReactNode }) {
           );
         });
       }
-      if (supabase) {
+      if (supabase && canSyncToCloud()) {
         if (replace) {
           await supabase.from('products').insert(seeds);
         } else {
@@ -788,7 +801,7 @@ export function PosProvider({ children }: { children: React.ReactNode }) {
       setDebts(backup.debts);
       setSettings(backup.settings);
 
-      if (supabase) {
+      if (supabase && canSyncToCloud()) {
         try {
           if (backup.products.length > 0) {
             await supabase.from('products').upsert(backup.products);
@@ -813,6 +826,8 @@ export function PosProvider({ children }: { children: React.ReactNode }) {
       debts,
       settings,
       syncMode,
+      syncPaused,
+      setSyncPaused,
       syncError,
       loading,
       mascotFlash,
@@ -838,6 +853,8 @@ export function PosProvider({ children }: { children: React.ReactNode }) {
       debts,
       settings,
       syncMode,
+      syncPaused,
+      setSyncPaused,
       syncError,
       loading,
       mascotFlash,

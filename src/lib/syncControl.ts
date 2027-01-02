@@ -13,7 +13,7 @@ export function setSyncPaused(paused: boolean): void {
     localStorage.setItem(SYNC_PAUSE_KEY, paused ? 'true' : 'false');
     window.dispatchEvent(new CustomEvent('pos-sync-mode-changed', { detail: { paused } }));
   } catch {
-    // abaikan jika storage diblokir
+    // ignore storage errors
   }
 }
 
@@ -23,6 +23,6 @@ export function toggleSyncPaused(): boolean {
   return next;
 }
 
-export function canAutoSync(): boolean {
+export function canSyncToCloud(): boolean {
   return !isSyncPaused();
 }
